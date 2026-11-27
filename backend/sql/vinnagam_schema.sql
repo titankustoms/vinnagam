@@ -1,79 +1,102 @@
--- VINNAGAM (THIRUVENGADAMPALAYAM SUDUKADU MEETPU ARAKATTALAI)
--- Database Schema (Compatible with MySQL 8+ on Hostinger & PostgreSQL 15+)
+-- MySQL 8 / MariaDB 10.6+. The vg_ tables are independent of the prototype schema.
+CREATE TABLE IF NOT EXISTS vg_families (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  ration_digest BINARY(32) NOT NULL UNIQUE,
+  ration_suffix VARCHAR(4) NOT NULL,
+  address VARCHAR(400) NOT NULL,
+  latitude DECIMAL(9,6) NOT NULL,
+  longitude DECIMAL(9,6) NOT NULL,
+  referral_code CHAR(32) NOT NULL UNIQUE,
+  referred_by INT UNSIGNED NULL,
+  approved TINYINT NOT NULL DEFAULT 0,
+  approved_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (referred_by) REFERENCES vg_families(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE families (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  ration_card_number VARCHAR(32) NOT NULL UNIQUE,
-  address TEXT NOT NULL,
-  latitude DECIMAL(10, 7),
-  longitude DECIMAL(10, 7),
-  referral_code VARCHAR(32) UNIQUE,
-  referred_by_code VARCHAR(32),
-  is_approved BOOLEAN DEFAULT FALSE,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE users (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  family_id INT NOT NULL,
-  full_name VARCHAR(150) NOT NULL,
-  age INT NOT NULL,
-  sex VARCHAR(16) NOT NULL,
-  whatsapp_mobile VARCHAR(20) UNIQUE,
+CREATE TABLE IF NOT EXISTS vg_users (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  family_id INT UNSIGNED NULL,
+  name VARCHAR(150) NOT NULL,
+  age TINYINT UNSIGNED NULL,
+  sex VARCHAR(16) NULL,
+  phone VARCHAR(10) UNIQUE,
   email VARCHAR(150) UNIQUE,
-  password_hash VARCHAR(255),
-  role ENUM(
-    'Admin',
-    'Village Level Office Bearer',
-    'Event Organising Team',
-    'Government Connecting Volunteer',
-    'Volunteer',
-    'Family Member'
-  ) DEFAULT 'Family Member',
-  designation VARCHAR(150),
-  photo_url VARCHAR(255),
-  accepted_terms BOOLEAN NOT NULL DEFAULT TRUE,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
-);
+  password_hash VARCHAR(255) NULL,
+  password_version INT UNSIGNED NOT NULL DEFAULT 1,
+  role VARCHAR(50) NOT NULL DEFAULT 'Family Member',
+  admin_slot TINYINT NULL UNIQUE,
+  relation VARCHAR(40) NOT NULL DEFAULT 'Head',
+  terms_version VARCHAR(32) NULL,
+  terms_at DATETIME NULL,
+  token_digest BINARY(32) NULL UNIQUE,
+  token_until DATETIME NULL,
+  INDEX by_role (role),
+  FOREIGN KEY (family_id) REFERENCES vg_families(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE vault_documents (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  user_id INT NOT NULL,
-  file_name VARCHAR(255) NOT NULL,
-  mime_type VARCHAR(100),
-  size_bytes BIGINT NOT NULL,
-  storage_path VARCHAR(500) NOT NULL,
-  uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
+CREATE TABLE IF NOT EXISTS vg_post (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NULL,
+  kind ENUM('news','obituary','gallery') NOT NULL,
+  body JSON NOT NULL,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX by_kind (kind, id),
+  FOREIGN KEY (user_id) REFERENCES vg_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE obituaries (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  name_en VARCHAR(150) NOT NULL,
-  name_ta VARCHAR(150),
-  age INT,
-  street VARCHAR(150),
-  passed_date DATE NOT NULL,
-  tribute_en TEXT,
-  tribute_ta TEXT,
-  photo_url VARCHAR(255),
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+CREATE TABLE IF NOT EXISTS vg_file (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NULL,
+  post_id INT UNSIGNED NULL UNIQUE,
+  purpose ENUM('vault','photo','public') NOT NULL,
+  name VARCHAR(200) NOT NULL,
+  mime VARCHAR(40) NOT NULL,
+  size INT UNSIGNED NOT NULL,
+  width INT UNSIGNED NULL,
+  height INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX by_owner (user_id, purpose),
+  FOREIGN KEY (user_id) REFERENCES vg_users(id) ON DELETE CASCADE,
+  FOREIGN KEY (post_id) REFERENCES vg_post(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE team_queries (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  sender_user_id INT,
-  recipient_team VARCHAR(100) NOT NULL,
+CREATE TABLE IF NOT EXISTS vg_file_chunk (
+  file_id INT UNSIGNED NOT NULL,
+  part INT UNSIGNED NOT NULL,
+  bytes MEDIUMBLOB NOT NULL,
+  PRIMARY KEY (file_id, part),
+  FOREIGN KEY (file_id) REFERENCES vg_file(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS vg_query (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NULL,
+  team VARCHAR(50) NOT NULL,
   subject VARCHAR(200) NOT NULL,
   message TEXT NOT NULL,
-  cc_email VARCHAR(150) DEFAULT 'admin@vinnagam.org',
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES vg_users(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Seed Default Admin (Dr. Chellakumarasamy T S - 9655929498)
-INSERT INTO families (ration_card_number, address, latitude, longitude, referral_code, is_approved)
-VALUES ('334890120001', '33, Tank Street, T V Palayam, Perundurai - 638052', 11.2758, 77.5831, 'VINNAGAM-ADMIN', TRUE);
+CREATE TABLE IF NOT EXISTS vg_audit (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  actor_id INT UNSIGNED NOT NULL,
+  action VARCHAR(40) NOT NULL,
+  subject_id INT UNSIGNED NOT NULL,
+  detail VARCHAR(100) NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO users (family_id, full_name, age, sex, whatsapp_mobile, email, role, designation, accepted_terms)
-VALUES (1, 'Dr. Chellakumarasamy T S', 58, 'Male', '9655929498', 'admin@vinnagam.org', 'Admin', 'Patron & National Head Co-ordinator', TRUE);
+CREATE TABLE IF NOT EXISTS vg_lock (
+  name VARCHAR(30) PRIMARY KEY
+) ENGINE=InnoDB;
+INSERT IGNORE INTO vg_lock VALUES ('roles');
+
+CREATE TABLE IF NOT EXISTS vg_rate (
+  bucket BINARY(32) NOT NULL,
+  window_start INT UNSIGNED NOT NULL,
+  hits INT UNSIGNED NOT NULL,
+  PRIMARY KEY (bucket, window_start),
+  INDEX by_window (window_start)
+) ENGINE=InnoDB;

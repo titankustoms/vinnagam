@@ -1,9 +1,12 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import HouseholdMap from './HouseholdMap';
+import { ContentEditor, PasswordField, Terms } from './PortalForms';
+import { request, PHOTO_TYPES, VIDEO_TYPES, villageDate } from './portal';
 import {
-  Globe, Shield, Trees, Wrench, Users, Heart, Calendar, Image as ImageIcon,
-  Video, FileText, Upload, Trash2, CheckCircle, AlertCircle, MapPin, Phone,
+  Globe, Trees, Wrench, Users, Heart, Calendar,
+  FileText, Upload, Trash2, CheckCircle, MapPin, Phone,
   Mail, Share2, UserPlus, LogIn, LogOut, Send, ChevronLeft, ChevronRight,
-  Award, Lock, Eye, Search, Menu, X, Building2, Sparkles, UserCheck, Plus
+  Shield, Lock, Menu, X, Building2, Sparkles, Plus
 } from 'lucide-react';
 
 // --- BILINGUAL DICTIONARY (EN / TA) ---
@@ -30,7 +33,7 @@ const TRANSLATIONS = {
     copyReferral: 'Copy Family Referral Link',
     copied: 'Referral Link Copied!',
     visionTitle: 'Our Vision',
-    visionQuote: '"Even death must happen with dignity. Every soul's final journey — irrespective of caste, religion, or wealth — must conclude in a clean, safe, and respectful sanctuary. Not just Thiruvengadampalayam, every village in Tamil Nadu must transform its crematorium from a place of fear into a sacred, well-maintained place of peace."',
+    visionQuote: '"Even death must happen with dignity. Every soul’s final journey — irrespective of caste, religion, or wealth — must conclude in a clean, safe, and respectful sanctuary. Not just Thiruvengadampalayam, every village in Tamil Nadu must transform its crematorium from a place of fear into a sacred, well-maintained place of peace."',
     visionStatement: 'To create integrated, sustainable, clean and dignified cemetery and crematorium infrastructure across Tamil Nadu, ensuring every deceased person receives a respectful final journey irrespective of caste, religion and economic status, while protecting burial grounds from encroachment for future generations.',
     missionTitle: 'Mission — What We Do',
     m1Title: '1. Development (மேம்பாடு)',
@@ -51,7 +54,7 @@ const TRANSLATIONS = {
     filterPhotos: 'Photos',
     filterVideos: 'Videos',
     bearersTitle: 'Trust Governance & Office Bearers',
-    bearersSub: 'Structured 5-tier leadership ensuring transparency, village participation, and government coordination',
+    bearersSub: 'Structured leadership ensuring transparency, village participation, and government coordination',
     queryTitle: 'Write to Office Bearers & Volunteers',
     querySub: 'Select a team to send an instant notification. A copy is automatically dispatched to admin@vinnagam.org.',
     vaultTitle: 'Family Profile & 20MB Secure Certificate Vault',
@@ -151,7 +154,7 @@ const INITIAL_NEWS = [
   }
 ];
 
-const TODAY = new Date('2026-11-27T00:00:00');
+const TODAY = new Date(villageDate() + 'T00:00:00Z');
 const daysAgoDate = (days) => {
   const d = new Date(TODAY);
   d.setDate(d.getDate() - days);
@@ -260,115 +263,8 @@ const INITIAL_GALLERY = [
   }
 ];
 
-const INITIAL_USERS = [
-  {
-    id: 'u-admin',
-    name: 'Dr. Chellakumarasamy T S',
-    age: 58,
-    sex: 'Male',
-    phone: '9655929498',
-    email: 'admin@vinnagam.org',
-    rationCard: '334890120001',
-    role: 'Admin',
-    designation: 'Patron & National Head Co-ordinator',
-    approved: true,
-    lat: '11.2758',
-    lng: '77.5831',
-    address: '33, Tank Street, T V Palayam, Perundurai - 638052',
-    photo: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=400&q=80',
-    familyMembers: [
-      { id: 'fm-1', name: 'Smt. Kavitha Chellakumarasamy', relation: 'Spouse', age: 52, separateAccount: true, email: 'kavitha@vinnagam.org' }
-    ]
-  },
-  {
-    id: 'u-ob1',
-    name: 'Thiru. S. Senthamil Selvan',
-    age: 49,
-    sex: 'Male',
-    phone: '9842711002',
-    email: 'president@vinnagam.org',
-    rationCard: '334890120002',
-    role: 'Village Level Office Bearer',
-    designation: 'Village Trust President',
-    approved: true,
-    lat: '11.2762',
-    lng: '77.5840',
-    address: '14, North Street, T V Palayam',
-    photo: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80',
-    familyMembers: []
-  },
-  {
-    id: 'u-ob2',
-    name: 'Thiru. K. Murugesan',
-    age: 45,
-    sex: 'Male',
-    phone: '9842711003',
-    email: 'secretary@vinnagam.org',
-    rationCard: '334890120003',
-    role: 'Village Level Office Bearer',
-    designation: 'Village Trust Secretary',
-    approved: true,
-    lat: '11.2749',
-    lng: '77.5825',
-    address: '8, West Street, T V Palayam',
-    photo: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80',
-    familyMembers: []
-  },
-  {
-    id: 'u-gov1',
-    name: 'Thiru. P. Karthikeyan',
-    age: 41,
-    sex: 'Male',
-    phone: '9842711004',
-    email: 'karthikeyan@vinnagam.org',
-    rationCard: '334890120004',
-    role: 'Government Connecting Volunteer',
-    designation: 'Revenue & Panchayat Liaison (Elected)',
-    approved: true,
-    lat: '11.2770',
-    lng: '77.5819',
-    address: '22, School Street, T V Palayam',
-    photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-    familyMembers: []
-  },
-  {
-    id: 'u-ev1',
-    name: 'Selvi. M. Divya Bharathi',
-    age: 29,
-    sex: 'Female',
-    phone: '9842711005',
-    email: 'divya@vinnagam.org',
-    rationCard: '334890120005',
-    role: 'Event Organising Team',
-    designation: 'Media & Plantation Co-ordinator',
-    approved: true,
-    lat: '11.2751',
-    lng: '77.5850',
-    address: '5, Garden Avenue, T V Palayam',
-    photo: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80',
-    familyMembers: []
-  },
-  {
-    id: 'u-vol1',
-    name: 'Thiru. V. Arunachalam',
-    age: 34,
-    sex: 'Male',
-    phone: '9842711006',
-    email: 'arun@vinnagam.org',
-    rationCard: '334890120006',
-    role: 'Volunteer',
-    designation: 'Sanitation & Water Maintenance Lead',
-    approved: true,
-    lat: '11.2740',
-    lng: '77.5835',
-    address: '19, South Colony, T V Palayam',
-    photo: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80',
-    familyMembers: []
-  }
-];
-
 const ROLES_HIERARCHY = [
-  { role: 'Admin', quota: '1 (Patron & Head)', perms: 'Full access, approve all users, promote/demote any role, manage site & vault policies' },
+  { role: 'Admin', quota: '1 (Patron & Head)', perms: 'Approve households, assign roles, publish content and manage team messages' },
   { role: 'Village Level Office Bearer', quota: 'Equal Admin Access', perms: 'Approve user registrations, promote/demote members, elect Govt Connecting Volunteers' },
   { role: 'Event Organising Team', quota: '5 Members', perms: 'Create & edit news posts, event sliders, gallery photos/videos, and obituary notices' },
   { role: 'Government Connecting Volunteer', quota: '3–5 Members (Elected)', perms: 'Elected by Admin & Office Bearers; handle Taluk, Panchayat, Survey & Revenue filings' },
@@ -376,297 +272,282 @@ const ROLES_HIERARCHY = [
   { role: 'Family Member', quota: '~500 Village Families', perms: 'Personal 20MB certificate vault, family sub-accounts, referral links, and team queries' }
 ];
 
-const MAX_VAULT_BYTES = 20 * 1024 * 1024; // 20 MB
+const SHOW_SAMPLE_CONTENT = import.meta.env.VITE_SHOW_SAMPLE_CONTENT === 'true';
+const MAX_VAULT_BYTES = 20 * 1024 * 1024;
+const ROLES = ROLES_HIERARCHY.map(({ role }) => role);
+const formField = 'mt-1 block w-full px-3 py-2 rounded-xl border border-slate-300';
+const formButton = 'w-full py-3 rounded-xl bg-[#0F4C3A] text-white font-bold hover:bg-[#093326] disabled:opacity-60';
+const NEW_MEMBER = { name: '', relation: 'Spouse', age: '', sex: 'Male', separateAccount: false, email: '', permission: false };
+const INITIAL_LINK = new URL(window.location.href);
+const INVITE_TOKEN = new URLSearchParams(INITIAL_LINK.hash.slice(1)).get('setup');
+const REFERRAL = INITIAL_LINK.searchParams.get('ref') || '';
+const daysSince = (date) => Math.floor((Date.parse(villageDate()) - Date.parse(date)) / 86400000);
 
 export default function VinnagamApp() {
+  const bootstrapped = useRef(false);
   const [lang, setLang] = useState('ta');
   const t = TRANSLATIONS[lang];
-
   const [activeTab, setActiveTab] = useState('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  // State Stores
-  const [users, setUsers] = useState(INITIAL_USERS);
-  const [currentUser, setCurrentUser] = useState(INITIAL_USERS[0]); // Default logged in as Admin for instant demo
-  const [newsList, setNewsList] = useState(INITIAL_NEWS);
+  const [session, setSession] = useState({});
+  const currentUser = session.user;
+  const [users, setUsers] = useState([]);
+  const [team, setTeam] = useState([]);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [content, setContent] = useState({ news: [], obituaries: [], gallery: [], count: 0 });
+  const [portalError, setPortalError] = useState('');
   const [newsIndex, setNewsIndex] = useState(0);
-  const [obituaries, setObituaries] = useState(INITIAL_OBITUARIES);
   const [obitIndex, setObitIndex] = useState(0);
-  const [gallery, setGallery] = useState(INITIAL_GALLERY);
   const [galleryFilter, setGalleryFilter] = useState('all');
-
-  // Vault Files (per user id)
-  const [vaultFiles, setVaultFiles] = useState({
-    'u-admin': [
-      { id: 'f1', name: 'Trust_Registration_Deed_Vinnagam.pdf', category: 'Trust Deed', size: 2450000, date: '2026-10-15' },
-      { id: 'f2', name: 'TV_Palayam_FMB_Revenue_Sketch.pdf', category: 'Land Record', size: 3820000, date: '2026-11-01' }
-    ]
-  });
-
-  // Modals & Notifications
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [authMode, setAuthMode] = useState('register'); // 'register' | 'login'
+  const [currentVaultDocs, setCurrentVaultDocs] = useState([]);
+  const [sentQueries, setSentQueries] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [editor, setEditor] = useState(null);
+  const [showAuthModal, setShowAuthModal] = useState(Boolean(INVITE_TOKEN || REFERRAL || INITIAL_LINK.pathname === '/register'));
+  const [authMode, setAuthMode] = useState(INVITE_TOKEN ? 'setup' : 'register');
   const [toast, setToast] = useState(null);
   const [copiedRef, setCopiedRef] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [regForm, setRegForm] = useState({ lat: '', lng: '', referredBy: REFERRAL });
+  const [fmForm, setFmForm] = useState(NEW_MEMBER);
+  const [queryForm, setQueryForm] = useState({ recipientTeam: 'Village Level Office Bearer', subject: '', message: '' });
 
-  // Registration Form
-  const [regForm, setRegForm] = useState({
-    name: '', age: '', sex: 'Male', phone: '', email: '',
-    rationCard: '', lat: '11.2758', lng: '77.5831', address: '',
-    photoPreview: '', acceptedTerms: false, referredBy: ''
-  });
-  const [regError, setRegError] = useState('');
+  const isAdminOrBearer = currentUser?.approved && ['Admin', 'Village Level Office Bearer'].includes(currentUser.role);
+  const canPostContent = currentUser?.approved && ['Admin', 'Village Level Office Bearer', 'Event Organising Team'].includes(currentUser.role);
+  const newsList = content.news.length || !SHOW_SAMPLE_CONTENT ? content.news : INITIAL_NEWS;
+  const obituaries = content.obituaries.length || !SHOW_SAMPLE_CONTENT ? content.obituaries : INITIAL_OBITUARIES;
+  const gallery = content.gallery.length || !SHOW_SAMPLE_CONTENT ? content.gallery : INITIAL_GALLERY;
+  const onboardedFamiliesCount = content.count;
+  const onboardingPercent = Math.min(100, Math.round(onboardedFamiliesCount / 5));
 
-  // Login Form
-  const [loginIdentifier, setLoginIdentifier] = useState('9655929498');
-  const [loginError, setLoginError] = useState('');
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
 
-  // Family Member Add Form
-  const [fmForm, setFmForm] = useState({ name: '', relation: 'Spouse', age: '', separateAccount: false, email: '' });
-
-  // Query Form
-  const [queryForm, setQueryForm] = useState({
-    recipientTeam: 'Village Level Office Bearer',
-    subject: '',
-    message: ''
-  });
-  const [sentQueries, setSentQueries] = useState([
-    {
-      id: 'q-101',
-      from: 'Thiru. V. Arunachalam (9842711006)',
-      team: 'Government Connecting Volunteer',
-      subject: 'North Gate Streetlight Connection',
-      message: 'Requesting TANGEDCO meter inspection coordination for the new waiting shed.',
-      cc: 'admin@vinnagam.org',
-      date: '2026-11-24'
-    }
-  ]);
-
-  // Post Obituary / News Modals
-  const [showObitModal, setShowObitModal] = useState(false);
-  const [obitForm, setObitForm] = useState({
-    nameEn: '', nameTa: '', age: '', street: '', passedDate: '2026-11-27',
-    tributeEn: '', tributeTa: '', photo: ''
-  });
-
-  const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 4000);
-  };
-
-  // Auto-advance News Slider
   useEffect(() => {
-    const timer = setInterval(() => {
-      setNewsIndex((prev) => (prev + 1) % newsList.length);
-    }, 6000);
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 5500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const showToast = (message) => setToast({ message });
+  const refreshSession = async () => setSession(await request('session'));
+  const refreshContent = async () => {
+    setContent(await request('content'));
+    setNewsIndex(0);
+    setObitIndex(0);
+  };
+  const refreshDirectory = async () => setUsers((await request('directory')).users);
+  const refreshTeam = async () => setTeam((await request('team')).users);
+
+  useEffect(() => {
+    if (bootstrapped.current) return;
+    bootstrapped.current = true;
+    if (INVITE_TOKEN) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    Promise.allSettled([refreshSession(), refreshContent(), refreshTeam()]).then((results) => {
+      if (results.some((result) => result.status === 'rejected')) {
+        setPortalError('The portal could not connect. Reload the page to retry.');
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (newsList.length < 2) return;
+    const timer = setInterval(() => setNewsIndex((index) => (index + 1) % newsList.length), 6000);
     return () => clearInterval(timer);
   }, [newsList.length]);
 
-  // Split Obituaries: <= 30 days (Active Home Slider) vs > 30 days (Archived)
+  useEffect(() => {
+    setCurrentVaultDocs([]);
+    setSentQueries([]);
+    setUsers([]);
+    if (!currentUser?.approved) return;
+    let cancelled = false;
+    const loads = {
+      vault: ['vault', 'files', setCurrentVaultDocs],
+      query: ['queries', 'queries', setSentQueries],
+      bearers: isAdminOrBearer && ['directory', 'users', setUsers],
+    };
+    const load = loads[activeTab];
+    if (load) {
+      const [action, property, setData] = load;
+      request(action).then((result) => {
+        if (!cancelled) setData(result[property]);
+      }).catch((error) => {
+        if (!cancelled) showToast(error.message);
+      });
+    }
+    return () => { cancelled = true; };
+  }, [activeTab, currentUser?.id, currentUser?.approved, isAdminOrBearer]);
+
+  useEffect(() => {
+    setAcceptedTerms(false);
+    setAuthError('');
+  }, [authMode, showAuthModal]);
+
   const { activeObituaries, allSortedObituaries } = useMemo(() => {
-    const sorted = [...obituaries].sort((a, b) => new Date(b.passedDate) - new Date(a.passedDate));
-    const active = sorted
-      .map((ob) => {
-        const diffDays = Math.floor((TODAY - new Date(ob.passedDate)) / (1000 * 60 * 60 * 24));
-        return { ...ob, daysElapsed: diffDays, daysLeft: Math.max(0, 30 - diffDays) };
-      })
-      .filter((ob) => ob.daysElapsed <= 30);
+    const sorted = [...obituaries].sort((a, b) => b.passedDate.localeCompare(a.passedDate));
+    const active = sorted.map((ob) => {
+      const daysElapsed = daysSince(ob.passedDate);
+      return { ...ob, daysElapsed, daysLeft: Math.max(0, 30 - daysElapsed) };
+    }).filter((ob) => ob.daysElapsed >= 0 && ob.daysElapsed <= 30);
     return { activeObituaries: active, allSortedObituaries: sorted };
   }, [obituaries]);
 
-  // Village Onboarding Count (Simulated base of 342 families + newly registered unique ration cards)
-  const onboardedFamiliesCount = 342 + (users.length - INITIAL_USERS.length);
-  const onboardingPercent = Math.min(100, Math.round((onboardedFamiliesCount / 500) * 100));
+  const save = (action, body = {}, id) => request(action, { body, id, csrf: session.csrf });
 
-  // Role Permission Helpers
-  const isAdminOrBearer = currentUser && (currentUser.role === 'Admin' || currentUser.role === 'Village Level Office Bearer');
-  const canPostContent = currentUser && ['Admin', 'Village Level Office Bearer', 'Event Organising Team'].includes(currentUser.role);
+  const run = async (work, onError = (message) => showToast(message)) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await work();
+    } catch (error) {
+      onError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
-  // Handlers
-  const handleCopyReferral = () => {
-    const code = currentUser ? currentUser.rationCard : 'TVP500';
-    const link = `https://vinnagam.org/register?ref=${code}`;
-    if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {});
-    setCopiedRef(true);
-    showToast(`${t.copied} (${link})`);
-    setTimeout(() => setCopiedRef(false), 3000);
+  const handleCopyReferral = async () => {
+    if (currentUser && !currentUser.referralCode) return;
+    const link = new URL('/register', window.location.origin);
+    if (currentUser?.referralCode) link.searchParams.set('ref', currentUser.referralCode);
+    try {
+      await navigator.clipboard.writeText(link.href);
+      setCopiedRef(true);
+      setTimeout(() => setCopiedRef(false), 3000);
+    } catch {
+      window.prompt('Copy this registration link', link.href);
+    }
   };
 
   const handleRegisterSubmit = (e) => {
     e.preventDefault();
-    setRegError('');
-    if (!regForm.acceptedTerms) {
-      setRegError(lang === 'ta' ? 'தயவுசெய்து விதிமுறைகளை ஏற்கவும்.' : 'Please accept the Terms & Conditions.');
-      return;
-    }
-    const cleanRation = regForm.rationCard.trim().toUpperCase();
-    if (!cleanRation) {
-      setRegError(lang === 'ta' ? 'குடும்ப அட்டை எண் அவசியம்.' : 'Ration Card Number is required.');
-      return;
-    }
-    const duplicate = users.find((u) => u.rationCard.toUpperCase() === cleanRation);
-    if (duplicate) {
-      setRegError(
-        lang === 'ta'
-          ? `இந்த குடும்ப அட்டை எண் (${cleanRation}) ஏற்கனவே ${duplicate.name} பெயரில் பதிவு செய்யப்பட்டுள்ளது. குடும்ப உறுப்பினரைச் சேர்க்க உள்நுழையவும்.`
-          : `Ration Card (${cleanRation}) is already registered under ${duplicate.name}. Please log in to add family members under the same Ration Card.`
-      );
-      return;
-    }
-
-    const newUser = {
-      id: `u-${Date.now()}`,
-      name: regForm.name,
-      age: Number(regForm.age),
-      sex: regForm.sex,
-      phone: regForm.phone.trim(),
-      email: regForm.email.trim(),
-      rationCard: cleanRation,
-      role: 'Family Member',
-      designation: 'Registered Village Family Head',
-      approved: false, // Pending Admin / Office Bearer approval
-      lat: regForm.lat,
-      lng: regForm.lng,
-      address: regForm.address || 'T V Palayam, Perundurai - 638052',
-      photo: regForm.photoPreview || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80',
-      familyMembers: []
-    };
-
-    setUsers([newUser, ...users]);
-    setCurrentUser(newUser);
-    setShowAuthModal(false);
-    setActiveTab('vault');
-    showToast(
-      lang === 'ta'
-        ? 'குடும்பப் பதிவு வெற்றிகரமாக சமர்ப்பிக்கப்பட்டது! நிர்வாகி ஒப்புதலுக்காக காத்திருக்கிறது.'
-        : 'Family Registration submitted! Pending Admin / Office Bearer approval.'
-    );
+    const data = new FormData(e.currentTarget);
+    data.set('acceptedTerms', acceptedTerms);
+    data.set('termsVersion', session.termsVersion || '');
+    setAuthError('');
+    run(async () => {
+      await save('register', data);
+      setRegForm({ lat: '', lng: '', referredBy: '' });
+      setAuthMode('login');
+      showToast('Registration submitted. Sign in to check your approval status.');
+    }, setAuthError);
   };
 
   const handleLoginSubmit = (e) => {
     e.preventDefault();
-    setLoginError('');
-    const idClean = loginIdentifier.trim().toLowerCase();
-    const found = users.find(
-      (u) => u.phone.toLowerCase() === idClean || (u.email && u.email.toLowerCase() === idClean)
-    );
-    if (!found) {
-      setLoginError(lang === 'ta' ? 'பயனர் கணக்கு கண்டறியப்படவில்லை.' : 'No account found with this phone or email.');
-      return;
-    }
-    setCurrentUser(found);
-    setShowAuthModal(false);
-    showToast(`Welcome back, ${found.name} (${found.role})`);
+    const fields = Object.fromEntries(new FormData(e.currentTarget));
+    setAuthError('');
+    run(async () => {
+      await save('login', fields);
+      await refreshSession();
+      setShowAuthModal(false);
+      setActiveTab('vault');
+    }, setAuthError);
   };
+
+  const handleSetupSubmit = (e) => {
+    e.preventDefault();
+    const fields = Object.fromEntries(new FormData(e.currentTarget));
+    setAuthError('');
+    run(async () => {
+      await save('setup', { ...fields, token: INVITE_TOKEN, acceptedTerms, termsVersion: session.termsVersion });
+      setAuthMode('login');
+      showToast('Password set. Sign in with your email.');
+    }, setAuthError);
+  };
+
+  const handleLogout = () => run(async () => {
+    await save('logout');
+    setSession({});
+    setUsers([]);
+    setSentQueries([]);
+    setCurrentVaultDocs([]);
+    setEditor(null);
+    await refreshSession();
+  });
 
   const handleAddFamilyMember = (e) => {
     e.preventDefault();
-    if (!currentUser) return;
-    if (fmForm.separateAccount && !fmForm.email.trim()) {
-      showToast('Email is required when creating a separate login account for effortless password setup.');
-      return;
-    }
-    const newMember = {
-      id: `fm-${Date.now()}`,
-      name: fmForm.name,
-      relation: fmForm.relation,
-      age: Number(fmForm.age),
-      separateAccount: fmForm.separateAccount,
-      email: fmForm.email.trim()
-    };
-    const updatedUser = {
-      ...currentUser,
-      familyMembers: [...(currentUser.familyMembers || []), newMember]
-    };
-    setCurrentUser(updatedUser);
-    setUsers(users.map((u) => (u.id === currentUser.id ? updatedUser : u)));
-    setFmForm({ name: '', relation: 'Spouse', age: '', separateAccount: false, email: '' });
-    showToast(
-      fmForm.separateAccount
-        ? `Added ${newMember.name} & dispatched password setup link to ${newMember.email}`
-        : `Added ${newMember.name} under Ration Card ${currentUser.rationCard}`
-    );
+    run(async () => {
+      const result = await save('member', fmForm);
+      await refreshSession();
+      setFmForm(NEW_MEMBER);
+      showToast(result.invited
+        ? result.mailAccepted ? 'Family member added. Setup email submitted for delivery.' : 'Family member added. Email failed. Use Resend invitation to try again.'
+        : 'Family member added.');
+    });
   };
+
+  const handleResend = (id) => run(async () => {
+    const result = await save('resend', {}, id);
+    showToast(result.mailAccepted ? 'Setup email submitted for delivery.' : 'Email failed. Try again later.');
+  });
 
   const handleVaultUpload = (e) => {
     const file = e.target.files?.[0];
-    if (!file || !currentUser) return;
-    const existing = vaultFiles[currentUser.id] || [];
-    const usedBytes = existing.reduce((acc, f) => acc + f.size, 0);
-    if (usedBytes + file.size > MAX_VAULT_BYTES) {
-      showToast('20MB Storage Limit Exceeded! Please delete an older file first.');
-      return;
-    }
-    const newDoc = {
-      id: `doc-${Date.now()}`,
-      name: file.name,
-      category: 'Personal Certificate',
-      size: file.size,
-      date: new Date().toISOString().split('T')[0]
-    };
-    setVaultFiles({
-      ...vaultFiles,
-      [currentUser.id]: [newDoc, ...existing]
+    e.target.value = '';
+    if (!file) return;
+    const body = new FormData();
+    body.set('file', file);
+    run(async () => {
+      const result = await save('vault-upload', body);
+      setCurrentVaultDocs(result.files);
+      showToast('File saved to your private vault.');
     });
-    showToast(`Encrypted & uploaded "${file.name}" to your 20MB Family Vault.`);
   };
 
-  const handleDeleteVaultFile = (docId) => {
-    if (!currentUser) return;
-    setVaultFiles({
-      ...vaultFiles,
-      [currentUser.id]: (vaultFiles[currentUser.id] || []).filter((f) => f.id !== docId)
-    });
-    showToast('Document removed from vault.');
+  const handleDeleteVaultFile = (id) => {
+    if (!window.confirm('Delete this file from your vault?')) return;
+    run(async () => setCurrentVaultDocs((await save('vault-delete', {}, id)).files));
   };
 
-  const handleRoleChange = (targetUserId, newRole) => {
-    setUsers(users.map((u) => (u.id === targetUserId ? { ...u, role: newRole } : u)));
-    showToast(`Member role updated to ${newRole}`);
-  };
+  const handleRoleChange = (id, role) => run(async () => {
+    await save('role', { role }, id);
+    await Promise.all([refreshDirectory(), refreshTeam()]);
+    showToast('Member role updated.');
+  });
 
-  const handleApproveUser = (targetUserId) => {
-    setUsers(users.map((u) => (u.id === targetUserId ? { ...u, approved: true } : u)));
-    showToast('Family registration approved!');
-  };
+  const handleApproveUser = (id) => run(async () => {
+    await save('approve', {}, id);
+    await Promise.all([refreshDirectory(), refreshContent()]);
+    showToast('Family registration approved.');
+  });
 
   const handleSendQuery = (e) => {
     e.preventDefault();
-    const newQ = {
-      id: `q-${Date.now()}`,
-      from: currentUser ? `${currentUser.name} (${currentUser.phone})` : 'Village Resident',
-      team: queryForm.recipientTeam,
-      subject: queryForm.subject,
-      message: queryForm.message,
-      cc: 'admin@vinnagam.org',
-      date: new Date().toISOString().split('T')[0]
-    };
-    setSentQueries([newQ, ...sentQueries]);
-    setQueryForm({ ...queryForm, subject: '', message: '' });
-    showToast(`Notification sent to ${newQ.team} & CC copy dispatched to admin@vinnagam.org`);
+    run(async () => {
+      const result = await save('query', queryForm);
+      setSentQueries(result.queries);
+      setQueryForm({ ...queryForm, subject: '', message: '' });
+      showToast('Query sent to the selected team.');
+    });
   };
 
-  const handleAddObituary = (e) => {
+  const handlePublish = (e) => {
     e.preventDefault();
-    const newOb = {
-      id: `ob-${Date.now()}`,
-      nameEn: obitForm.nameEn,
-      nameTa: obitForm.nameTa || obitForm.nameEn,
-      age: Number(obitForm.age),
-      street: obitForm.street || 'T V Palayam',
-      passedDate: obitForm.passedDate,
-      tributeEn: obitForm.tributeEn,
-      tributeTa: obitForm.tributeTa || obitForm.tributeEn,
-      photo: obitForm.photo || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=500&h=500&q=80'
-    };
-    setObituaries([newOb, ...obituaries]);
-    setShowObitModal(false);
-    setObitForm({ nameEn: '', nameTa: '', age: '', street: '', passedDate: '2026-11-27', tributeEn: '', tributeTa: '', photo: '' });
-    showToast('Obituary published! Active on Home Slider for 30 days.');
+    const data = new FormData(e.currentTarget);
+    run(async () => {
+      await save('publish', data, editor.item?.id);
+      setEditor(null);
+      await refreshContent();
+      showToast('Published.');
+    });
   };
 
-  const currentVaultDocs = currentUser ? vaultFiles[currentUser.id] || [] : [];
-  const currentVaultUsed = currentVaultDocs.reduce((acc, f) => acc + f.size, 0);
+  const handleDeletePost = () => {
+    if (!window.confirm('Remove this post and its media from the website?')) return;
+    run(async () => {
+      await save('post-delete', {}, editor.item.id);
+      setEditor(null);
+      await refreshContent();
+    });
+  };
+
+  const directory = (isAdminOrBearer ? users : team).filter((user) =>
+    [user.name, user.role, user.phone, user.email, user.rationCard].some((value) =>
+      value?.toLowerCase().includes(memberSearch.trim().toLowerCase())));
+  const currentVaultUsed = currentVaultDocs.reduce((sum, file) => sum + Number(file.size), 0);
   const vaultPercent = Math.min(100, Math.round((currentVaultUsed / MAX_VAULT_BYTES) * 100));
 
   return (
@@ -675,7 +556,7 @@ export default function VinnagamApp() {
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 bg-[#0F4C3A] text-white px-5 py-3.5 rounded-xl shadow-2xl border border-[#D4AF37] flex items-center gap-3 max-w-md animate-bounce">
           <CheckCircle className="w-5 h-5 text-[#D4AF37] shrink-0" />
-          <span className="text-sm font-medium">{toast}</span>
+          <span role="status" className="text-sm font-medium">{toast.message}</span>
         </div>
       )}
 
@@ -764,17 +645,15 @@ export default function VinnagamApp() {
           <div className="hidden md:flex items-center gap-2.5">
             {currentUser ? (
               <div className="flex items-center gap-2.5 bg-white/10 border border-white/20 px-3 py-1.5 rounded-full">
-                <img
-                  src={currentUser.photo}
-                  alt={currentUser.name}
-                  className="w-7 h-7 rounded-full object-cover border border-[#D4AF37]"
-                />
+                {currentUser.photo ? <img src={currentUser.photo} alt=""
+                  className="w-7 h-7 rounded-full object-cover border border-[#D4AF37]" /> :
+                  <Users className="w-7 h-7 text-emerald-100" />}
                 <div className="text-left leading-tight">
                   <div className="text-xs font-bold text-white truncate max-w-[130px]">{currentUser.name}</div>
                   <div className="text-[10px] text-[#D4AF37] font-semibold">{currentUser.role}</div>
                 </div>
                 <button
-                  onClick={() => setCurrentUser(null)}
+                  onClick={handleLogout} disabled={busy}
                   title={t.btnLogout}
                   className="p-1 text-emerald-200 hover:text-white"
                 >
@@ -801,6 +680,8 @@ export default function VinnagamApp() {
 
           {/* Mobile Menu Toggle */}
           <button
+            aria-expanded={mobileMenuOpen}
+            aria-label="Toggle menu"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="xl:hidden p-2 rounded-lg bg-white/10 text-white"
           >
@@ -831,6 +712,10 @@ export default function VinnagamApp() {
               </button>
             ))}
             <div className="pt-2 flex gap-2">
+              {currentUser ? (
+                <button type="button" onClick={() => { setMobileMenuOpen(false); handleLogout(); }} disabled={busy}
+                  className="flex-1 py-2 rounded-lg border border-white/30 text-white font-semibold text-sm">{t.btnLogout}</button>
+              ) : <>
               <button
                 onClick={() => { setAuthMode('register'); setShowAuthModal(true); setMobileMenuOpen(false); }}
                 className="flex-1 py-2 rounded-lg bg-[#D4AF37] text-[#093326] font-bold text-sm"
@@ -843,6 +728,7 @@ export default function VinnagamApp() {
               >
                 {t.btnLogin}
               </button>
+              </>}
             </div>
           </div>
         )}
@@ -850,6 +736,7 @@ export default function VinnagamApp() {
 
       {/* MAIN CONTENT AREA */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 space-y-10">
+        {portalError && <p role="alert" className="rounded-xl bg-amber-100 p-3 text-sm">{portalError}</p>}
         {/* ==================== HOME TAB ==================== */}
         {activeTab === 'home' && (
           <>
@@ -875,13 +762,13 @@ export default function VinnagamApp() {
                       <UserPlus className="w-5 h-5" />
                       {t.btnRegister}
                     </button>
-                    <button
+                    {(!currentUser || currentUser.referralCode) && <button
                       onClick={handleCopyReferral}
                       className="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/30 text-white font-semibold text-sm sm:text-base transition flex items-center gap-2"
                     >
                       <Share2 className="w-5 h-5 text-[#D4AF37]" />
-                      {copiedRef ? t.copied : t.copyReferral}
-                    </button>
+                      {copiedRef ? t.copied : currentUser ? t.copyReferral : 'Share registration link'}
+                    </button>}
                   </div>
                 </div>
 
@@ -913,7 +800,7 @@ export default function VinnagamApp() {
 
                   <div className="pt-2 border-t border-white/15 flex items-center justify-between text-xs text-emerald-100">
                     <span className="flex items-center gap-1.5">
-                      <Lock className="w-4 h-4 text-[#D4AF37]" /> Free 20MB Family Certificate Vault
+                      <Lock className="w-4 h-4 text-[#D4AF37]" /> Free 20 MB per account
                     </span>
                     <button
                       onClick={() => setActiveTab('vault')}
@@ -934,13 +821,15 @@ export default function VinnagamApp() {
                   {t.newsSliderTitle}
                 </h2>
                 <div className="flex items-center gap-2">
-                  <button
+                  {canPostContent && <button type="button" onClick={() => setEditor({ kind: 'news' })}
+                    className="px-4 py-2 rounded-xl bg-[#0F4C3A] text-white text-sm font-bold">Add news</button>}
+                  <button aria-label="Previous news" disabled={newsList.length < 2}
                     onClick={() => setNewsIndex((prev) => (prev - 1 + newsList.length) % newsList.length)}
                     className="p-2 rounded-full bg-white border border-slate-200 hover:bg-slate-100"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
-                  <button
+                  <button aria-label="Next news" disabled={newsList.length < 2}
                     onClick={() => setNewsIndex((prev) => (prev + 1) % newsList.length)}
                     className="p-2 rounded-full bg-white border border-slate-200 hover:bg-slate-100"
                   >
@@ -949,14 +838,15 @@ export default function VinnagamApp() {
                 </div>
               </div>
 
+              {newsList.length === 0 && <p className="text-sm text-slate-600">No community updates published yet.</p>}
               {newsList[newsIndex] && (
                 <div className="bg-white rounded-2xl overflow-hidden shadow-md border border-slate-200 grid md:grid-cols-12">
                   <div className="md:col-span-6 h-64 md:h-80 relative">
-                    <img
+                    {newsList[newsIndex].image ? <img
                       src={newsList[newsIndex].image}
                       alt={newsList[newsIndex].titleEn}
                       className="w-full h-full object-cover"
-                    />
+                    /> : <div className="w-full h-full bg-emerald-50 grid place-items-center"><Calendar className="w-16 h-16 text-emerald-700" /></div>}
                     <span className="absolute top-4 left-4 bg-[#0F4C3A] text-[#D4AF37] text-xs font-bold px-3 py-1 rounded-full">
                       {lang === 'ta' ? newsList[newsIndex].tagTa : newsList[newsIndex].tagEn}
                     </span>
@@ -970,6 +860,9 @@ export default function VinnagamApp() {
                       <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
                         {lang === 'ta' ? newsList[newsIndex].descTa : newsList[newsIndex].descEn}
                       </p>
+                      {canPostContent && content.news.includes(newsList[newsIndex]) &&
+                        <button type="button" className="text-sm font-bold text-[#0F4C3A] underline"
+                          onClick={() => setEditor({ kind: 'news', item: newsList[newsIndex] })}>Edit news</button>}
                     </div>
                     <div className="flex items-center gap-2 pt-6">
                       {newsList.map((_, idx) => (
@@ -1000,7 +893,7 @@ export default function VinnagamApp() {
                 <div className="flex items-center gap-2">
                   {canPostContent && (
                     <button
-                      onClick={() => setShowObitModal(true)}
+                      onClick={() => setEditor({ kind: 'obituary' })}
                       className="px-4 py-2 rounded-xl bg-[#0F4C3A] text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 hover:bg-[#093326]"
                     >
                       <Plus className="w-4 h-4" /> Post Obituary
@@ -1023,11 +916,11 @@ export default function VinnagamApp() {
                   >
                     {/* STRICT FIXED ASPECT RATIO FRAME (200x200) */}
                     <div className="w-44 h-44 rounded-2xl overflow-hidden border-4 border-[#D4AF37] shadow-md mb-4 shrink-0 bg-slate-200">
-                      <img
+                      {ob.photo ? <img
                         src={ob.photo}
                         alt={ob.nameEn}
                         className="w-full h-full object-cover object-center"
-                      />
+                      /> : <Heart className="w-full h-full p-12 text-rose-700" />}
                     </div>
                     <span className="text-[11px] font-bold bg-amber-100 text-amber-900 px-3 py-0.5 rounded-full mb-2">
                       {ob.passedDate} • {ob.daysLeft} {t.daysRemaining}
@@ -1099,7 +992,7 @@ export default function VinnagamApp() {
               </div>
               {canPostContent && (
                 <button
-                  onClick={() => setShowObitModal(true)}
+                  onClick={() => setEditor({ kind: 'obituary' })}
                   className="px-4 py-2.5 rounded-xl bg-[#0F4C3A] text-white font-bold text-sm flex items-center gap-2"
                 >
                   <Plus className="w-4 h-4" /> Add Obituary Notice
@@ -1109,15 +1002,16 @@ export default function VinnagamApp() {
 
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {allSortedObituaries.map((ob) => {
-                const diffDays = Math.floor((TODAY - new Date(ob.passedDate)) / (1000 * 60 * 60 * 24));
-                const isActiveHome = diffDays <= 30;
+                const diffDays = daysSince(ob.passedDate);
+                const isActiveHome = diffDays >= 0 && diffDays <= 30;
                 return (
                   <div
                     key={ob.id}
                     className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col items-center text-center shadow-sm"
                   >
                     <div className="w-44 h-44 rounded-2xl overflow-hidden border-4 border-slate-300 mb-4 shrink-0">
-                      <img src={ob.photo} alt={ob.nameEn} className="w-full h-full object-cover" />
+                      {ob.photo ? <img src={ob.photo} alt={ob.nameEn} className="w-full h-full object-cover" /> :
+                        <Heart className="w-full h-full p-12 text-rose-700" />}
                     </div>
                     <span
                       className={`text-xs font-bold px-3 py-1 rounded-full mb-2 ${
@@ -1131,6 +1025,9 @@ export default function VinnagamApp() {
                     </h3>
                     <p className="text-xs text-slate-500 mb-2">Age {ob.age} • {ob.street}</p>
                     <p className="text-sm text-slate-600">{lang === 'ta' ? ob.tributeTa : ob.tributeEn}</p>
+                    {canPostContent && content.obituaries.includes(ob) &&
+                      <button type="button" className="mt-2 text-sm font-bold text-[#0F4C3A] underline"
+                        onClick={() => setEditor({ kind: 'obituary', item: ob })}>Edit obituary</button>}
                   </div>
                 );
               })}
@@ -1165,40 +1062,35 @@ export default function VinnagamApp() {
               </div>
             </div>
 
-            {/* Responsive Masonry Columns handling mixed Portrait, Landscape & Video cleanly */}
-            <div className="columns-1 sm:columns-2 lg:columns-3 gap-6 space-y-6">
-              {gallery
-                .filter((item) => galleryFilter === 'all' || item.type === galleryFilter)
-                .map((item) => (
-                  <div
-                    key={item.id}
-                    className="break-inside-avoid bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm hover:shadow-md transition"
-                  >
+            {canPostContent && <button type="button" onClick={() => setEditor({ kind: 'gallery' })}
+              className="px-4 py-2 rounded-xl bg-[#0F4C3A] text-white text-sm font-bold flex items-center gap-2">
+              <Upload className="w-4 h-4" /> Upload photo or video
+            </button>}
+            {!gallery.some((item) => galleryFilter === 'all' || item.type === galleryFilter) &&
+              <p className="text-sm text-slate-600">No media published in this section yet.</p>}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
+              {gallery.filter((item) => galleryFilter === 'all' || item.type === galleryFilter).map((item) => (
+                <article key={item.id} className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+                  <div className="aspect-[4/3] bg-slate-100">
                     {item.type === 'image' ? (
-                      <img
-                        src={item.url}
-                        alt={item.titleEn}
-                        className="w-full h-auto object-contain bg-slate-100"
-                      />
+                      <img src={item.url} alt={lang === 'ta' ? item.titleTa : item.titleEn} loading="lazy"
+                        width={item.width || undefined} height={item.height || undefined} className="w-full h-full object-contain" />
                     ) : (
-                      <video
-                        controls
-                        poster={item.poster}
-                        className="w-full h-auto bg-black"
-                      >
-                        <source src={item.url} type="video/mp4" />
-                      </video>
+                      <video controls playsInline preload="none" poster={item.poster} src={item.url}
+                        aria-label={lang === 'ta' ? item.titleTa : item.titleEn} className="w-full h-full object-contain bg-black" />
                     )}
-                    <div className="p-4 flex items-center justify-between gap-2">
-                      <p className="font-bold text-sm text-slate-800">
-                        {lang === 'ta' ? item.titleTa : item.titleEn}
-                      </p>
-                      <span className="text-[11px] uppercase font-bold px-2.5 py-0.5 rounded bg-emerald-50 text-[#0F4C3A] shrink-0">
-                        {item.type}
-                      </span>
-                    </div>
                   </div>
-                ))}
+                  <div className="p-4 space-y-2">
+                    <div className="flex justify-between gap-2">
+                      <p className="font-bold text-sm text-slate-800 break-words min-w-0">{lang === 'ta' ? item.titleTa : item.titleEn}</p>
+                      <span className="text-[11px] uppercase font-bold px-2.5 rounded bg-emerald-50 text-[#0F4C3A] shrink-0 self-start">{item.type}</span>
+                    </div>
+                    {canPostContent && content.gallery.includes(item) &&
+                      <button type="button" className="text-sm font-bold text-[#0F4C3A] underline"
+                        onClick={() => setEditor({ kind: 'gallery', item })}>Edit media</button>}
+                  </div>
+                </article>
+              ))}
             </div>
           </section>
         )}
@@ -1234,68 +1126,50 @@ export default function VinnagamApp() {
             </div>
 
             {/* Active Directory of Office Bearers, Elected Liaisons & Volunteers */}
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {users.map((u) => (
-                <div key={u.id} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
-                  <div className="flex items-center gap-4">
-                    <img
-                      src={u.photo}
-                      alt={u.name}
-                      className="w-16 h-16 rounded-full object-cover border-2 border-[#D4AF37]"
-                    />
-                    <div>
-                      <span className="text-[11px] font-extrabold uppercase tracking-wider bg-emerald-100 text-[#0F4C3A] px-2.5 py-0.5 rounded-full">
-                        {u.role}
-                      </span>
-                      <h3 className="text-base font-extrabold text-slate-900 mt-1">{u.name}</h3>
-                      <p className="text-xs text-slate-500">{u.designation}</p>
-                    </div>
-                  </div>
-
-                  <div className="text-xs text-slate-600 space-y-1 pt-2 border-t border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <Phone className="w-3.5 h-3.5 text-[#0F4C3A]" /> {u.phone}
-                    </div>
-                    {u.email && (
-                      <div className="flex items-center gap-2">
-                        <Mail className="w-3.5 h-3.5 text-[#0F4C3A]" /> {u.email}
+            <div className="space-y-4">
+              <label className="block text-sm font-bold text-[#0F4C3A]">
+                {isAdminOrBearer ? 'Find a member or household' : 'Find an office bearer or volunteer'}
+                <input type="search" value={memberSearch} onChange={(e) => setMemberSearch(e.target.value)}
+                  className={formField + ' max-w-md'} placeholder={isAdminOrBearer ? 'Name, role, phone, email or last four card characters' : 'Name or role'} />
+              </label>
+              {directory.length === 0 && <p className="text-sm text-slate-600">No matching members.</p>}
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                {directory.map((user) => (
+                  <article key={user.id} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+                    <div className="flex items-center gap-3">
+                      {user.photo ? <img src={user.photo} alt="" loading="lazy" className="w-12 h-12 rounded-full object-cover" /> :
+                        <Users className="w-8 h-8 text-[#0F4C3A] shrink-0" />}
+                      <div>
+                        <h3 className="font-extrabold text-slate-900">{user.name}</h3>
+                        <p className="text-xs font-bold text-[#0F4C3A]">{user.role}</p>
                       </div>
-                    )}
-                    <div className="flex items-center gap-2">
-                      <MapPin className="w-3.5 h-3.5 text-[#0F4C3A]" /> {u.address}
                     </div>
-                  </div>
-
-                  {/* Admin / Village Level Office Bearer Controls */}
-                  {isAdminOrBearer && (
-                    <div className="pt-3 border-t border-slate-100 space-y-2">
-                      {!u.approved && (
-                        <button
-                          onClick={() => handleApproveUser(u.id)}
-                          className="w-full py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
-                        >
-                          Approve Registration Request
-                        </button>
+                    {isAdminOrBearer && <>
+                      <div className="text-xs text-slate-600 space-y-1 break-words">
+                        {user.phone && <p>{user.phone}</p>}
+                        {user.email && <p>{user.email}</p>}
+                        {user.address && <p>{user.address}</p>}
+                        {user.rationCard && <p>Ration card {user.rationCard}</p>}
+                        {user.lat && <p>Map pin {user.lat}, {user.lng}</p>}
+                        {!user.approved && <p className="text-amber-800 font-bold">Household approval pending</p>}
+                        {!user.accountReady && <p className="text-amber-800">Password setup pending</p>}
+                      </div>
+                      {!user.approved && user.canAddMembers && (
+                        <button type="button" disabled={busy} onClick={() => handleApproveUser(user.id)}
+                          className="rounded-lg bg-emerald-700 text-white px-3 py-2 text-xs font-bold">Approve household</button>
                       )}
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="text-[11px] font-bold text-slate-500">Promote / Role:</label>
-                        <select
-                          value={u.role}
-                          onChange={(e) => handleRoleChange(u.id, e.target.value)}
-                          className="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-slate-50 font-semibold"
-                        >
-                          <option value="Admin">Admin</option>
-                          <option value="Village Level Office Bearer">Village Level Office Bearer</option>
-                          <option value="Event Organising Team">Event Organising Team</option>
-                          <option value="Government Connecting Volunteer">Government Connecting Volunteer</option>
-                          <option value="Volunteer">Volunteer</option>
-                          <option value="Family Member">Family Member</option>
-                        </select>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
+                      {user.approved && user.accountReady && user.role !== 'Admin' && user.id !== currentUser.id && (
+                        <label className="block text-xs font-bold">Assign role
+                          <select disabled={busy} value={user.role} onChange={(e) => handleRoleChange(user.id, e.target.value)}
+                            className={formField}>
+                            {ROLES.filter((role) => role !== 'Admin').map((role) => <option key={role}>{role}</option>)}
+                          </select>
+                        </label>
+                      )}
+                    </>}
+                  </article>
+                ))}
+              </div>
             </div>
           </section>
         )}
@@ -1308,7 +1182,7 @@ export default function VinnagamApp() {
                 <Lock className="w-12 h-12 text-[#0F4C3A] mx-auto" />
                 <h2 className="text-2xl font-extrabold">Login Required to Access Family Profile & 20MB Vault</h2>
                 <p className="text-sm text-slate-600 max-w-md mx-auto">
-                  Every onboarded Thiruvengadampalayam family receives 20MB of encrypted certificate storage and sub-account management.
+                  Each approved login receives a private 20 MB vault for certificates and media.
                 </p>
                 <div className="flex justify-center gap-3">
                   <button
@@ -1326,42 +1200,50 @@ export default function VinnagamApp() {
                 </div>
               </div>
             ) : (
-              <div className="grid lg:grid-cols-12 gap-8">
+              !currentUser.approved ? (
+                <div className="bg-white p-8 rounded-2xl border border-amber-200 space-y-3">
+                  <h2 className="font-extrabold text-[#0F4C3A]">Registration pending approval</h2>
+                  <p className="text-sm text-slate-600">An administrator or Village Level Office Bearer will review your application. The family profile and vault open after approval.</p>
+                  <button type="button" onClick={() => run(refreshSession)} disabled={busy} className="text-sm font-bold text-[#0F4C3A] underline">Check approval status</button>
+                </div>
+              ) : <div className="grid lg:grid-cols-12 gap-8">
                 {/* Left Column: Family Profile & Add Family Member */}
                 <div className="lg:col-span-5 space-y-6">
                   <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                     <div className="flex items-center gap-4">
-                      <img
+                      {currentUser.photo ? <img
                         src={currentUser.photo}
                         alt={currentUser.name}
                         className="w-16 h-16 rounded-full object-cover border-2 border-[#D4AF37]"
-                      />
+                      /> : <Users className="w-12 h-12 text-[#0F4C3A]" />}
                       <div>
                         <h3 className="text-lg font-extrabold text-slate-900">{currentUser.name}</h3>
                         <p className="text-xs font-bold text-[#0F4C3A]">{currentUser.role}</p>
-                        <p className="text-xs text-slate-500">Ration Card: {currentUser.rationCard}</p>
+                        {currentUser.rationCard && <p className="text-xs text-slate-500">Ration card: {currentUser.rationCard}</p>}
                       </div>
                     </div>
                     <div className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl space-y-1">
                       <div><strong>Mobile:</strong> {currentUser.phone}</div>
                       <div><strong>Email:</strong> {currentUser.email || 'Not set'}</div>
-                      <div><strong>GPS Pin:</strong> {currentUser.lat}, {currentUser.lng}</div>
-                      <div><strong>Address:</strong> {currentUser.address}</div>
+                      {currentUser.hasFamily && <>
+                        <div><strong>GPS pin:</strong> {currentUser.lat}, {currentUser.lng}</div>
+                        <div><strong>Address:</strong> {currentUser.address}</div>
+                      </>}
                     </div>
-                    <button
+                    {currentUser.referralCode && <button
                       onClick={handleCopyReferral}
                       className="w-full py-2.5 rounded-xl bg-emerald-50 text-[#0F4C3A] border border-emerald-200 font-bold text-xs flex items-center justify-center gap-2 hover:bg-emerald-100"
                     >
-                      <Share2 className="w-4 h-4" /> {t.copyReferral} (Ref: {currentUser.rationCard})
-                    </button>
+                      <Share2 className="w-4 h-4" /> {t.copyReferral}
+                    </button>}
                   </div>
 
                   {/* Add Family Member Under Same Ration Card */}
-                  <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                  {currentUser.hasFamily && <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                     <h3 className="text-base font-extrabold text-[#0F4C3A]">
-                      Add Family Member (Ration Card: {currentUser.rationCard})
+                      Household members
                     </h3>
-                    <form onSubmit={handleAddFamilyMember} className="space-y-3 text-sm">
+                    {currentUser.canAddMembers && <form onSubmit={handleAddFamilyMember} className="space-y-3 text-sm">
                       <input
                         type="text"
                         required
@@ -1381,16 +1263,31 @@ export default function VinnagamApp() {
                           <option>Daughter</option>
                           <option>Father</option>
                           <option>Mother</option>
+                          <option>Sibling</option>
+                          <option>Other</option>
                         </select>
                         <input
                           type="number"
                           required
                           placeholder="Age"
+                          min={0}
+                          max={125}
                           value={fmForm.age}
                           onChange={(e) => setFmForm({ ...fmForm, age: e.target.value })}
                           className="px-3 py-2 rounded-xl border border-slate-300"
                         />
                       </div>
+
+                      <label className="block">Sex
+                        <select value={fmForm.sex} onChange={(e) => setFmForm({ ...fmForm, sex: e.target.value })} className={formField}>
+                          <option>Male</option><option>Female</option><option>Other</option><option>Prefer not to say</option>
+                        </select>
+                      </label>
+                      <label className="flex items-start gap-2 text-xs">
+                        <input type="checkbox" required checked={fmForm.permission}
+                          onChange={(e) => setFmForm({ ...fmForm, permission: e.target.checked })} />
+                        I have permission to add this person, including parent or guardian permission for a child.
+                      </label>
 
                       <label className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer">
                         <input
@@ -1421,7 +1318,7 @@ export default function VinnagamApp() {
                       >
                         + Add Family Member
                       </button>
-                    </form>
+                    </form>}
 
                     {(currentUser.familyMembers || []).length > 0 && (
                       <div className="pt-3 border-t border-slate-100 space-y-2">
@@ -1430,17 +1327,17 @@ export default function VinnagamApp() {
                           <div key={m.id} className="p-2.5 rounded-xl bg-slate-50 flex items-center justify-between text-xs">
                             <div>
                               <span className="font-bold text-slate-800">{m.name}</span> ({m.relation}, {m.age}y)
-                              {m.separateAccount && (
-                                <div className="text-[11px] text-emerald-700 font-semibold">
-                                  Login Enabled: {m.email}
-                                </div>
-                              )}
+                              {m.status === 'active' && <div className="text-emerald-700">Login active</div>}
+                              {m.status === 'invited' && <div className="text-amber-800">Password setup pending</div>}
                             </div>
+                            {m.status === 'invited' && currentUser.canAddMembers &&
+                              <button type="button" disabled={busy} onClick={() => handleResend(m.id)} className="font-bold underline text-[#0F4C3A]">Resend invitation</button>}
+
                           </div>
                         ))}
                       </div>
                     )}
-                  </div>
+                  </div>}
                 </div>
 
                 {/* Right Column: 20MB Secure Certificate & Media Vault */}
@@ -1455,7 +1352,7 @@ export default function VinnagamApp() {
                     </div>
                     <label className="px-4 py-2.5 rounded-xl bg-[#D4AF37] text-[#093326] font-extrabold text-xs sm:text-sm cursor-pointer hover:bg-amber-300 flex items-center gap-2 shadow">
                       <Upload className="w-4 h-4" /> Upload Certificate / Media
-                      <input type="file" onChange={handleVaultUpload} className="hidden" />
+                      <input type="file" disabled={busy} accept={`application/pdf,${PHOTO_TYPES},${VIDEO_TYPES}`} onChange={handleVaultUpload} className="hidden" />
                     </label>
                   </div>
 
@@ -1488,14 +1385,14 @@ export default function VinnagamApp() {
                           <div className="flex items-center gap-3 min-w-0">
                             <FileText className="w-8 h-8 text-[#0F4C3A] shrink-0" />
                             <div className="min-w-0">
-                              <p className="font-bold text-sm text-slate-900 truncate">{doc.name}</p>
+                              <a className="block font-bold text-sm text-[#0F4C3A] truncate underline" href={doc.url}>{doc.name}</a>
                               <p className="text-xs text-slate-500">
-                                {doc.category} • {(doc.size / (1024 * 1024)).toFixed(2)} MB • Uploaded {doc.date}
+                                {(doc.size / (1024 * 1024)).toFixed(2)} MB • Uploaded {doc.date}
                               </p>
                             </div>
                           </div>
                           <button
-                            onClick={() => handleDeleteVaultFile(doc.id)}
+                            onClick={() => handleDeleteVaultFile(doc.id)} disabled={busy}
                             className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg"
                             title="Delete file"
                           >
@@ -1520,7 +1417,7 @@ export default function VinnagamApp() {
                 <p className="text-xs sm:text-sm text-slate-600 mt-1">{t.querySub}</p>
               </div>
 
-              <form onSubmit={handleSendQuery} className="space-y-4 text-sm">
+              {currentUser?.approved ? <form onSubmit={handleSendQuery} className="space-y-4 text-sm">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Write To (Select Team)</label>
                   <select
@@ -1532,7 +1429,7 @@ export default function VinnagamApp() {
                     <option value="Village Level Office Bearer">Village Level Office Bearers</option>
                     <option value="Event Organising Team">Event Organising Team (5 Members)</option>
                     <option value="Government Connecting Volunteer">Government Connecting Volunteers (Elected)</option>
-                    <option value="Volunteers Team">Volunteers Team (10 Members)</option>
+                    <option value="Volunteer">Volunteers Team (10 Members)</option>
                   </select>
                 </div>
 
@@ -1561,20 +1458,20 @@ export default function VinnagamApp() {
                 </div>
 
                 <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
-                  <strong>Auto-Audit Routing:</strong> Sends instant in-app notification to <strong>{queryForm.recipientTeam}</strong> + automatic email copy to <strong>admin@vinnagam.org</strong>.
+                  The selected team and trust managers can view this message in the portal.
                 </div>
 
                 <button
                   type="submit"
                   className="w-full py-3 rounded-xl bg-[#0F4C3A] text-white font-bold flex items-center justify-center gap-2 hover:bg-[#093326]"
                 >
-                  <Send className="w-4 h-4" /> Send Query & Dispatch Copy
+                  <Send className="w-4 h-4" /> Send Query
                 </button>
-              </form>
+              </form> : <p className="text-sm text-slate-600">Sign in with an approved account to send a message.</p>}
             </div>
 
             <div className="lg:col-span-6 space-y-4">
-              <h3 className="text-lg font-extrabold text-[#0F4C3A]">Dispatched Notifications Log</h3>
+              <h3 className="text-lg font-extrabold text-[#0F4C3A]">Team messages</h3>
               {sentQueries.map((q) => (
                 <div key={q.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
                   <div className="flex items-center justify-between text-xs">
@@ -1587,7 +1484,6 @@ export default function VinnagamApp() {
                   <p className="text-sm text-slate-600">{q.message}</p>
                   <div className="text-[11px] text-slate-500 pt-2 border-t border-slate-100 flex justify-between">
                     <span>From: {q.from}</span>
-                    <span>CC: {q.cc}</span>
                   </div>
                 </div>
               ))}
@@ -1595,50 +1491,12 @@ export default function VinnagamApp() {
           </section>
         )}
 
-        {/* ==================== DEVELOPER HANDOVER DOC TAB ==================== */}
         {activeTab === 'handover' && (
-          <section className="bg-white p-6 sm:p-10 rounded-3xl border border-slate-200 shadow-sm space-y-6">
-            <div className="border-b border-slate-200 pb-4">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F4C3A] bg-emerald-100 px-3 py-1 rounded-full">
-                Technical Architecture & Deployment Blueprint
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-2">
-                Vinnagam.org — Developer Handover & Mobile App Readiness Guide
-              </h2>
-            </div>
-
-            <div className="grid md:grid-cols-2 gap-6 text-sm">
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <h3 className="font-extrabold text-[#0F4C3A] text-base">1. Recommended Production Stack</h3>
-                <ul className="list-disc pl-5 space-y-1 text-slate-700">
-                  <li><strong>Frontend Web:</strong> React + Vite + Tailwind CSS (PWA enabled)</li>
-                  <li><strong>Future Mobile Apps:</strong> CapacitorJS wrapper or React Native / Flutter consuming identical REST JSON APIs</li>
-                  <li><strong>Backend API:</strong> Node.js (Express/NestJS) or PHP 8.2+ REST API with JWT Auth</li>
-                  <li><strong>Database:</strong> PostgreSQL 15+ (or MySQL 8 on Hostinger Shared) with UNIQUE constraint on <code>ration_card_number</code></li>
-                  <li><strong>20MB Vault Storage:</strong> Private S3-compatible bucket / encrypted server directory with pre-signed URLs</li>
-                </ul>
-              </div>
-
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                <h3 className="font-extrabold text-[#0F4C3A] text-base">2. Core Database Schema</h3>
-                <ul className="list-disc pl-5 space-y-1 text-slate-700">
-                  <li><code>families</code>: id, ration_card_number (UNIQUE), address, lat, lng, referral_code, approved</li>
-                  <li><code>users</code>: id, family_id, name, age, sex, phone (UNIQUE), email, role, password_hash</li>
-                  <li><code>vault_documents</code>: id, user_id, file_name, mime_type, size_bytes (SUM &lt;= 20971520), storage_key</li>
-                  <li><code>obituaries</code>: id, name_en, name_ta, age, passed_date, photo_url (Auto-filter &lt;=30 days for Home)</li>
-                  <li><code>queries</code>: id, sender_id, target_team, subject, body, cc_email ('admin@vinnagam.org')</li>
-                </ul>
-              </div>
-            </div>
-
-            <div className="p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-sm space-y-2">
-              <h3 className="font-extrabold text-[#0F4C3A] text-base">3. Hostinger Deployment Steps</h3>
-              <ol className="list-decimal pl-5 space-y-1 text-slate-700">
-                <li>Run <code>npm install && npm run build</code> inside the project root to generate the <code>dist/</code> folder.</li>
-                <li>Upload contents of <code>dist/</code> (including <code>.htaccess</code> and <code>assets/logo.jpeg</code>) into Hostinger <code>public_html/</code>.</li>
-                <li>Import <code>backend/sql/vinnagam_schema.sql</code> in Hostinger phpMyAdmin / PostgreSQL and configure SMTP for <code>admin@vinnagam.org</code>.</li>
-              </ol>
-            </div>
+          <section className="bg-white p-6 sm:p-10 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+            <h2 className="text-2xl font-extrabold text-[#0F4C3A]">{t.navHandover}</h2>
+            <p className="text-sm text-slate-700">The developer guide covers installation, database setup, deployment, API routes, permissions, and backups.</p>
+            <a href="https://github.com/NaveenSabapathi/vinnagam/blob/main/DEVELOPER.md"
+              className="inline-block font-bold text-[#0F4C3A] underline">Open developer guide on GitHub</a>
           </section>
         )}
       </main>
@@ -1685,7 +1543,8 @@ export default function VinnagamApp() {
       {/* AUTH MODAL (REGISTER & LOGIN) */}
       {showAuthModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl space-y-5 my-8">
+          <div role="dialog" aria-modal="true" aria-label={authMode === 'login' ? t.btnLogin : authMode === 'setup' ? 'Set password' : t.btnRegister}
+            className="bg-white rounded-3xl max-w-xl w-full max-h-[90dvh] overflow-y-auto p-6 sm:p-8 shadow-2xl space-y-5">
             <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex gap-2">
                 <button
@@ -1705,232 +1564,71 @@ export default function VinnagamApp() {
                   {t.btnLogin}
                 </button>
               </div>
-              <button onClick={() => setShowAuthModal(false)} className="p-1.5 rounded-full hover:bg-slate-100">
+              <button onClick={() => setShowAuthModal(false)} disabled={busy} aria-label="Close" className="p-1.5 rounded-full hover:bg-slate-100">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {authMode === 'register' ? (
-              <form onSubmit={handleRegisterSubmit} className="space-y-3.5 text-sm">
-                <p className="text-xs bg-amber-50 border border-amber-200 text-amber-900 p-2.5 rounded-xl font-medium">
-                  {t.rationUniqueNote}
-                </p>
-                {regError && (
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
-                    {regError}
-                  </div>
-                )}
+            {authMode === 'register' && (
+              <form key="register" onSubmit={handleRegisterSubmit} className="space-y-3.5 text-sm">
+                <p className="text-xs bg-amber-50 border border-amber-200 text-amber-900 p-2.5 rounded-xl font-medium">{t.rationUniqueNote}</p>
                 <div className="grid sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    required
-                    placeholder="Full Name *"
-                    value={regForm.name}
-                    onChange={(e) => setRegForm({ ...regForm, name: e.target.value })}
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-300"
-                  />
+                  <label>Full name<input name="name" required maxLength={150} autoComplete="name" className={formField} /></label>
                   <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="number"
-                      required
-                      placeholder="Age *"
-                      value={regForm.age}
-                      onChange={(e) => setRegForm({ ...regForm, age: e.target.value })}
-                      className="px-3 py-2.5 rounded-xl border border-slate-300"
-                    />
-                    <select
-                      value={regForm.sex}
-                      onChange={(e) => setRegForm({ ...regForm, sex: e.target.value })}
-                      className="px-3 py-2.5 rounded-xl border border-slate-300"
-                    >
-                      <option>Male</option>
-                      <option>Female</option>
-                      <option>Other</option>
-                    </select>
+                    <label>Age<input name="age" type="number" required min={18} max={125} className={formField} /></label>
+                    <label>Sex<select name="sex" required className={formField}>
+                      <option>Male</option><option>Female</option><option>Other</option><option>Prefer not to say</option>
+                    </select></label>
                   </div>
+                  <label>WhatsApp mobile<input name="phone" type="tel" required maxLength={25} autoComplete="tel" className={formField} /></label>
+                  <label>Email (optional)<input name="email" type="email" maxLength={150} autoComplete="email" className={formField} /></label>
+                  <label>Family ration card<input name="rationCard" required maxLength={48} className={formField} /></label>
+                  <label>Referral code (optional)<input name="referredBy" maxLength={32} value={regForm.referredBy}
+                    onChange={(e) => setRegForm({ ...regForm, referredBy: e.target.value })} className={formField} /></label>
                 </div>
-
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <input
-                    type="tel"
-                    required
-                    placeholder="WhatsApp Mobile Number *"
-                    value={regForm.phone}
-                    onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-300"
-                  />
-                  <input
-                    type="email"
-                    placeholder="Email (Optional)"
-                    value={regForm.email}
-                    onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-300"
-                  />
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    required
-                    placeholder="Unique Family Ration Card No *"
-                    value={regForm.rationCard}
-                    onChange={(e) => setRegForm({ ...regForm, rationCard: e.target.value })}
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-300 uppercase"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Referral Code (Optional)"
-                    value={regForm.referredBy}
-                    onChange={(e) => setRegForm({ ...regForm, referredBy: e.target.value })}
-                    className="px-3.5 py-2.5 rounded-xl border border-slate-300"
-                  />
-                </div>
-
-                {/* Location Marker with Map Coordinates */}
+                <PasswordField />
+                <label className="block">Profile photo (up to 5 MB)<input name="photo" type="file" accept={PHOTO_TYPES} required className={formField} /></label>
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-bold text-[#0F4C3A]">
-                    <span className="flex items-center gap-1"><MapPin className="w-4 h-4" /> Household Location Map Marker</span>
-                    <button
-                      type="button"
-                      onClick={() => setRegForm({ ...regForm, lat: '11.2758', lng: '77.5831', address: 'T V Palayam, Perundurai - 638052' })}
-                      className="underline"
-                    >
-                      Pin T V Palayam Center
-                    </button>
-                  </div>
+                  <p className="flex items-center gap-1 text-xs font-bold text-[#0F4C3A]"><MapPin className="w-4 h-4" /> Household location</p>
+                  <HouseholdMap lat={regForm.lat} lng={regForm.lng} lang={lang}
+                    onSelect={(lat, lng) => setRegForm((form) => ({ ...form, lat, lng }))} />
                   <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      placeholder="Latitude"
-                      value={regForm.lat}
-                      onChange={(e) => setRegForm({ ...regForm, lat: e.target.value })}
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Longitude"
-                      value={regForm.lng}
-                      onChange={(e) => setRegForm({ ...regForm, lng: e.target.value })}
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
-                    />
+                    <label>Latitude<input name="lat" type="number" required min={-90} max={90} step="any" value={regForm.lat}
+                      onChange={(e) => setRegForm({ ...regForm, lat: e.target.value })} className={formField} /></label>
+                    <label>Longitude<input name="lng" type="number" required min={-180} max={180} step="any" value={regForm.lng}
+                      onChange={(e) => setRegForm({ ...regForm, lng: e.target.value })} className={formField} /></label>
                   </div>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Door No, Street Name, T V Palayam *"
-                    value={regForm.address}
-                    onChange={(e) => setRegForm({ ...regForm, address: e.target.value })}
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs"
-                  />
+                  <label className="block">House address<input name="address" required maxLength={400} autoComplete="street-address" className={formField} /></label>
                 </div>
-
-                <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={regForm.acceptedTerms}
-                    onChange={(e) => setRegForm({ ...regForm, acceptedTerms: e.target.checked })}
-                    className="mt-0.5"
-                  />
-                  <span>{t.termsLabel}</span>
-                </label>
-
-                <button
-                  type="submit"
-                  className="w-full py-3 rounded-xl bg-[#0F4C3A] text-white font-bold hover:bg-[#093326]"
-                >
-                  Complete Family Onboarding
-                </button>
+                <Terms lang={lang} value={acceptedTerms} onChange={setAcceptedTerms} version={session.termsVersion} />
+                {authError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-rose-700">{authError}</p>}
+                <button type="submit" disabled={busy || !session.csrf} className={formButton}>{busy ? 'Submitting…' : 'Submit family registration'}</button>
               </form>
-            ) : (
-              <form onSubmit={handleLoginSubmit} className="space-y-4 text-sm">
-                <p className="text-xs text-slate-500">
-                  Log in using your registered Mobile Number or Email (Default Admin: <strong>9655929498</strong> or <strong>admin@vinnagam.org</strong>).
-                </p>
-                {loginError && (
-                  <div className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">{loginError}</div>
-                )}
-                <input
-                  type="text"
-                  required
-                  placeholder="Phone Number or Email"
-                  value={loginIdentifier}
-                  onChange={(e) => setLoginIdentifier(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
-                />
-                <button
-                  type="submit"
-                  className="w-full py-3 rounded-xl bg-[#0F4C3A] text-white font-bold hover:bg-[#093326]"
-                >
-                  {t.btnLogin}
-                </button>
+            )}
+            {authMode === 'login' && (
+              <form key="login" onSubmit={handleLoginSubmit} className="space-y-4 text-sm">
+                <label className="block">Phone or email<input name="identifier" type="text" required maxLength={150} autoComplete="username" className={formField} /></label>
+                <PasswordField existing />
+                {authError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-rose-700">{authError}</p>}
+                <button type="submit" disabled={busy || !session.csrf} className={formButton}>{busy ? 'Signing in…' : t.btnLogin}</button>
+              </form>
+            )}
+            {authMode === 'setup' && (
+              <form key="setup" onSubmit={handleSetupSubmit} className="space-y-4 text-sm">
+                <h3 className="font-bold">Set up your family member account</h3>
+                <PasswordField />
+                <Terms lang={lang} value={acceptedTerms} onChange={setAcceptedTerms} version={session.termsVersion} />
+                {authError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-rose-700">{authError}</p>}
+                <button type="submit" disabled={busy || !session.csrf} className={formButton}>{busy ? 'Saving…' : 'Set password'}</button>
               </form>
             )}
           </div>
         </div>
       )}
 
-      {/* POST OBITUARY MODAL */}
-      {showObitModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="text-lg font-extrabold text-[#0F4C3A]">Post Obituary Notice (30-Day Home Slider)</h3>
-              <button onClick={() => setShowObitModal(false)}><X className="w-5 h-5" /></button>
-            </div>
-            <form onSubmit={handleAddObituary} className="space-y-3 text-sm">
-              <input
-                type="text"
-                required
-                placeholder="Name in English (e.g., Late Thiru. K. Subramanian)"
-                value={obitForm.nameEn}
-                onChange={(e) => setObitForm({ ...obitForm, nameEn: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-300"
-              />
-              <input
-                type="text"
-                placeholder="தமிழில் பெயர் (எ.கா., அமரர் திரு. க. சுப்பிரமணியன்)"
-                value={obitForm.nameTa}
-                onChange={(e) => setObitForm({ ...obitForm, nameTa: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-300"
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="number"
-                  required
-                  placeholder="Age"
-                  value={obitForm.age}
-                  onChange={(e) => setObitForm({ ...obitForm, age: e.target.value })}
-                  className="px-3.5 py-2 rounded-xl border border-slate-300"
-                />
-                <input
-                  type="date"
-                  required
-                  value={obitForm.passedDate}
-                  onChange={(e) => setObitForm({ ...obitForm, passedDate: e.target.value })}
-                  className="px-3.5 py-2 rounded-xl border border-slate-300"
-                />
-              </div>
-              <input
-                type="text"
-                placeholder="Street / Address in T V Palayam"
-                value={obitForm.street}
-                onChange={(e) => setObitForm({ ...obitForm, street: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-300"
-              />
-              <textarea
-                rows={3}
-                required
-                placeholder="Memorial Tribute Message"
-                value={obitForm.tributeEn}
-                onChange={(e) => setObitForm({ ...obitForm, tributeEn: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-300"
-              />
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#0F4C3A] text-white font-bold">
-                Publish Obituary
-              </button>
-            </form>
-          </div>
-        </div>
+      {editor && canPostContent && (
+        <ContentEditor key={`${editor.kind}-${editor.item?.id || 'new'}`} editor={editor} busy={busy}
+          onSubmit={handlePublish} onClose={() => setEditor(null)} onDelete={handleDeletePost} />
       )}
     </div>
   );
