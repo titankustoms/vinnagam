@@ -1,0 +1,112 @@
+name: Vinnagam CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci
+      - name: Check PHP syntax
+        run: find backend public/api -name '*.php' -print0 | xargs -0 -r -n1 php -l
+      - run: npm run build
+      - name: Package deployment files
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          test -f dist/index.html
+          test -f dist/.htaccess
+          test -f dist/.user.ini
+          test -f dist/api/index.php
+          test ! -e backend/config.php
+          test ! -e dist/backend
+          tar -czf vinnagam-release.tar.gz dist backend
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: vinnagam-release
+          path: vinnagam-release.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  deploy:
+    name: Deploy to Hostinger
+    needs: build
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && vars.DEPLOY_ON_PUSH == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: vinnagam-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vinnagam-release
+      - name: Unpack release
+        run: tar -xzf vinnagam-release.tar.gz
+      - name: Install Hostinger SSH credentials
+        env:
+          PRIVATE_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.HOSTINGER_KNOWN_HOSTS }}
+        run: |
+          test -n "$PRIVATE_KEY"
+          test -n "$KNOWN_HOSTS"
+          install -d -m 700 "$HOME/.ssh"
+          umask 077
+          printf '%s\n' "$PRIVATE_KEY" > "$HOME/.ssh/vinnagam"
+          printf '%s\n' "$KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+      - name: Sync release
+        env:
+          SSH_HOST: ${{ vars.HOSTINGER_HOST }}
+          SSH_PORT: ${{ vars.HOSTINGER_PORT }}
+          SSH_USER: ${{ vars.HOSTINGER_USER }}
+          SITE_ROOT: ${{ vars.HOSTINGER_SITE_ROOT }}
+        run: |
+          [[ "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ ]]
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ "$SSH_USER" =~ ^[A-Za-z0-9_-]+$ ]]
+          [[ "$SITE_ROOT" =~ ^/home/[A-Za-z0-9_-]+/domains/[A-Za-z0-9.-]+$ ]]
+          [[ "${SITE_ROOT##*/}" != "." && "${SITE_ROOT##*/}" != ".." ]]
+
+          target="$SSH_USER@$SSH_HOST"
+          ssh_options=(-p "$SSH_PORT" -i "$HOME/.ssh/vinnagam" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
+          printf -v remote_shell '%q ' ssh "${ssh_options[@]}"
+
+          ssh "${ssh_options[@]}" "$target" "command -v rsync >/dev/null &&
+            test -d '$SITE_ROOT/public_html' &&
+            test -d '$SITE_ROOT/backend' &&
+            test -r '$SITE_ROOT/backend/config.php'"
+
+          sync=(rsync -rtz --delay-updates -e "$remote_shell")
+          "${sync[@]}" --include='/*.php' --exclude='/config.php' --exclude='/config.example.php' --exclude='*' backend/ "$target:$SITE_ROOT/backend/"
+          "${sync[@]}" --exclude='/index.html' dist/ "$target:$SITE_ROOT/public_html/"
+          "${sync[@]}" dist/index.html "$target:$SITE_ROOT/public_html/index.html"
+      - name: Verify public website and API
+        env:
+          SITE_URL: ${{ vars.VINNAGAM_SITE_URL }}
+        run: |
+          [[ "$SITE_URL" =~ ^https://[A-Za-z0-9.-]+/?$ ]]
+          url="${SITE_URL%/}"
+          curl --fail --silent --show-error --retry 3 --max-time 15 "$url/" > /tmp/vinnagam-home.html
+          grep -q 'id="root"' /tmp/vinnagam-home.html
+          curl --fail --silent --show-error --retry 3 --max-time 15 "$url/api/index.php?action=content" |
+            python3 -c 'import json, sys; data=json.load(sys.stdin); assert isinstance(data.get("count"), int) and isinstance(data.get("gallery"), list)'
