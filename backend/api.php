@@ -5,6 +5,9 @@ require __DIR__ . '/common.php';
 require __DIR__ . '/accounts.php';
 require __DIR__ . '/media.php';
 require __DIR__ . '/content.php';
+require __DIR__ . '/constituencies.php';
+require __DIR__ . '/member-directory.php';
+require __DIR__ . '/password-recovery.php';
 
 date_default_timezone_set('Asia/Kolkata');
 ini_set('display_errors', '0');
@@ -31,7 +34,13 @@ try {
 
     if ($action === 'content' && $method === 'GET') reply(publicContent());
     if ($action === 'team' && $method === 'GET') {
-        reply(['users' => sql("SELECT id, name, role FROM vg_users WHERE role <> 'Family Member' ORDER BY admin_slot DESC, role, name")->fetchAll()]);
+        reply(['users' => sql("SELECT id, name, role FROM vg_users WHERE role <> 'Family Member' AND is_active = 1 ORDER BY admin_slot DESC, role, name")->fetchAll()]);
+    }
+
+    if ($action === 'constituencies' && $method === 'GET') {
+        reply(['constituencies' => array_map(static fn(array $row): array => [
+            'number' => $row['number'], 'name' => $row['name'],
+        ], constituencyBoundaries())]);
     }
 
     if ($action !== 'file' || isset($_COOKIE['VINNAGAM'])) {
@@ -49,10 +58,9 @@ try {
             case 'session':
                 reply(['user' => $actor ? accountView($actor, true) : null, 'csrf' => $_SESSION['csrf'], 'termsVersion' => TERMS_VERSION]);
             case 'directory':
-                requireAccount($actor, MANAGERS);
-                $rows = sql(ACCOUNT_FIELDS . " WHERE u.relation = 'Head' OR u.email IS NOT NULL
-                    ORDER BY f.approved ASC, u.id DESC")->fetchAll();
-                reply(['users' => array_map(static fn(array $row): array => accountView($row), $rows)]);
+                reply(['users' => memberDirectory(requireAccount($actor, MANAGERS))]);
+            case 'directory-export':
+                exportDirectory(requireAccount($actor, MANAGERS), is_string($_GET['kind'] ?? null) ? $_GET['kind'] : '');
             case 'vault':
                 reply(['files' => vaultList((int) requireAccount($actor)['id'])]);
             case 'queries':
@@ -79,6 +87,32 @@ try {
                 session_destroy();
                 setcookie(session_name(), '', ['expires' => time() - 3600, 'path' => '/', 'secure' => $production, 'httponly' => true, 'samesite' => 'Lax']);
                 reply(['ok' => true]);
+            case 'locate-constituency':
+                $latitude = filter_var($input['lat'] ?? '', FILTER_VALIDATE_FLOAT);
+                $longitude = filter_var($input['lng'] ?? '', FILTER_VALIDATE_FLOAT);
+                if ($latitude === false || $longitude === false || abs($latitude) > 90 || abs($longitude) > 180) fail(422, 'Invalid map pin.');
+                reply(['constituency' => constituencyAt($latitude, $longitude)]);
+            case 'verify-email-send':
+                $user = requireAccount($actor);
+                if (!$user['email']) fail(422, 'This account does not have an email address.');
+                if ($user['email_verified_at']) reply(['ok' => true]);
+                throttle('verify-email', (string) $user['id'], 3, 900);
+                if (!sendAccountLink($user, 'verify')) fail(503, 'Email delivery is unavailable. Contact the trust.');
+                reply(['ok' => true]);
+            case 'verify-email':
+                completeAccountLink($input, 'verify');
+                reply(['ok' => true]);
+            case 'password-reset-request':
+                requestPasswordReset($input);
+                reply(['ok' => true]);
+            case 'password-reset-complete':
+                completeAccountLink($input, 'reset');
+                reply(['ok' => true]);
+            case 'password-reset-link':
+                reply(['url' => officerResetLink(requireAccount($actor, MANAGERS), $id)]);
+            case 'member-status':
+                setMemberActive(requireAccount($actor, MANAGERS), $id, $input);
+                reply(['ok' => true]);
             case 'register':
                 registerFamily($input);
                 reply(['ok' => true], 201);
@@ -100,7 +134,7 @@ try {
                 $member = requireAccount($actor);
                 transaction(function () use ($member, $id): void {
                     sql('SELECT id FROM vg_users WHERE id = ? FOR UPDATE', [$member['id']])->fetchColumn();
-                    if (!sql("DELETE FROM vg_file WHERE id = ? AND user_id = ? AND purpose = 'vault'", [$id, $member['id']])->rowCount()) {
+                    if (!sql("DELETE FROM vg_file WHERE id = ? AND user_id = ? AND purpose IN ('vault','ration_front','ration_back')", [$id, $member['id']])->rowCount()) {
                         fail(404, 'File not found.');
                     }
                 });

@@ -13,7 +13,7 @@ if (!in_array($operation, ['create', 'reset'], true) || !filter_var($email, FILT
 }
 
 fwrite(STDERR, "Enter the administrator password (12 characters minimum): ");
-$hideInput = defined('STDIN') && function_exists('stream_isatty') && stream_isatty(STDIN);
+$hideInput = defined('STDIN') && function_exists('system') && function_exists('stream_isatty') && stream_isatty(STDIN);
 try {
     if ($hideInput) system('stty -echo');
     $password = rtrim(fgets(STDIN) ?: '', "\r\n");
@@ -28,9 +28,14 @@ try {
         sql("INSERT INTO vg_users (name, phone, email, password_hash, role, admin_slot)
             VALUES ('Vinnagam Administrator', '9655929498', ?, ?, 'Admin', 1)", [$email, $hash]);
     } else {
-        $count = sql("UPDATE vg_users SET email = ?, password_hash = ?, password_version = password_version + 1,
-            token_digest = NULL, token_until = NULL WHERE admin_slot = 1 AND role = 'Admin'", [$email, $hash])->rowCount();
-        if ($count !== 1) fail(404, 'Create the administrator first.');
+        transaction(function () use ($email, $hash): void {
+            $admin = sql("SELECT id FROM vg_users WHERE admin_slot = 1 AND role = 'Admin' FOR UPDATE")->fetchColumn();
+            if (!$admin) fail(404, 'Create the administrator first.');
+            sql('UPDATE vg_users SET email_verified_at = IF(email = ?, email_verified_at, NULL), email = ?,
+                password_hash = ?, password_version = password_version + 1, token_digest = NULL, token_until = NULL WHERE id = ?',
+                [$email, $email, $hash, $admin]);
+            sql('DELETE FROM vg_account_link WHERE user_id = ?', [$admin]);
+        });
     }
     fwrite(STDOUT, "Administrator credentials set. Sign in with 9655929498 or the configured email.\n");
 } catch (ApiError $e) {
