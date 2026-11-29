@@ -8,7 +8,7 @@ const ROLES = [
 const MANAGERS = ['Admin', 'Village Level Office Bearer'];
 const PUBLISHERS = ['Admin', 'Village Level Office Bearer', 'Event Organising Team'];
 const ROLE_LIMITS = ['Event Organising Team' => 5, 'Volunteer' => 10, 'Government Connecting Volunteer' => 5];
-const TERMS_VERSION = '2026-11-27';
+const TERMS_VERSION = '2026-11-29';
 const VAULT_LIMIT = 20 * 1024 * 1024;
 const CHUNK_SIZE = 512 * 1024;
 

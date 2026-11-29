@@ -1,0 +1,3 @@
+# Tamil Nadu Assembly constituency boundaries
+
+Source: Data{Meet} Community Maps Project, [India Assembly Constituencies](https://github.com/datameet/maps/tree/b3fbbde595310b397a55d718e0958ce249a4fa1f/assembly-constituencies), [CC BY 2.5 India](https://creativecommons.org/licenses/by/2.5/in/). Original shapefile records with state code 33 were grouped by Assembly number, repaired where invalid, simplified by 0.00005 degrees with topology preservation, and stored as compressed WGS84 polygon JSON. The data includes all 234 Assembly numbers. This community dataset is an aid for selecting a constituency. Near borders and in case of disagreement, confirm the number against the electoral roll or official constituency records.

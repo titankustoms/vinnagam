@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS vg_families (
   longitude DECIMAL(9,6) NOT NULL,
   referral_code CHAR(32) NOT NULL UNIQUE,
   referred_by INT UNSIGNED NULL,
+  referred_by_user INT UNSIGNED NULL,
+  constituency SMALLINT UNSIGNED NULL,
   approved TINYINT NOT NULL DEFAULT 0,
   approved_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -24,6 +26,8 @@ CREATE TABLE IF NOT EXISTS vg_users (
   email VARCHAR(150) UNIQUE,
   password_hash VARCHAR(255) NULL,
   password_version INT UNSIGNED NOT NULL DEFAULT 1,
+  is_active TINYINT NOT NULL DEFAULT 1,
+  email_verified_at DATETIME NULL,
   role VARCHAR(50) NOT NULL DEFAULT 'Family Member',
   admin_slot TINYINT NULL UNIQUE,
   relation VARCHAR(40) NOT NULL DEFAULT 'Head',
@@ -49,7 +53,7 @@ CREATE TABLE IF NOT EXISTS vg_file (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id INT UNSIGNED NULL,
   post_id INT UNSIGNED NULL UNIQUE,
-  purpose ENUM('vault','photo','public') NOT NULL,
+  purpose ENUM('vault','photo','public','ration_front','ration_back') NOT NULL,
   name VARCHAR(200) NOT NULL,
   mime VARCHAR(40) NOT NULL,
   size INT UNSIGNED NOT NULL,
@@ -99,4 +103,13 @@ CREATE TABLE IF NOT EXISTS vg_rate (
   hits INT UNSIGNED NOT NULL,
   PRIMARY KEY (bucket, window_start),
   INDEX by_window (window_start)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS vg_account_link (
+  user_id INT UNSIGNED NOT NULL,
+  purpose ENUM('reset','verify') NOT NULL,
+  digest BINARY(32) NOT NULL UNIQUE,
+  expires_at DATETIME NOT NULL,
+  PRIMARY KEY (user_id, purpose),
+  FOREIGN KEY (user_id) REFERENCES vg_users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

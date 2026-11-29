@@ -23,8 +23,10 @@ jobs:
           node-version: '22'
           package-manager-cache: false
       - run: npm ci
+      - name: Install locked PHP dependencies
+        run: composer install --working-dir=backend --no-dev --no-interaction --prefer-dist
       - name: Check PHP syntax
-        run: find backend public/api -name '*.php' -print0 | xargs -0 -r -n1 php -l
+        run: find backend public/api -path 'backend/vendor' -prune -o -name '*.php' -print0 | xargs -0 -r -n1 php -l
       - run: npm run build
       - name: Package deployment files
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -97,7 +99,10 @@ jobs:
             test -r '$SITE_ROOT/backend/config.php'"
 
           sync=(rsync -rtz --delay-updates -e "$remote_shell")
-          "${sync[@]}" --include='/*.php' --exclude='/config.php' --exclude='/config.example.php' --exclude='*' backend/ "$target:$SITE_ROOT/backend/"
+          "${sync[@]}" backend/migrate.php "$target:$SITE_ROOT/backend/migrate.php"
+          "${sync[@]}" backend/data/ "$target:$SITE_ROOT/backend/data/"
+          ssh "${ssh_options[@]}" "$target" "php '$SITE_ROOT/backend/migrate.php' --check"
+          "${sync[@]}" --exclude='/config.php' --exclude='/config.example.php' --exclude='/sql/' backend/ "$target:$SITE_ROOT/backend/"
           "${sync[@]}" --exclude='/index.html' dist/ "$target:$SITE_ROOT/public_html/"
           "${sync[@]}" dist/index.html "$target:$SITE_ROOT/public_html/index.html"
       - name: Verify public website and API

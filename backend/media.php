@@ -30,14 +30,14 @@ function upload(string $field, array $types, int $limit, bool $optional = false)
     ];
 }
 
-function storeFile(array $file, string $purpose, ?int $userId, ?int $postId = null): int
+function storeFile(array $file, string $purpose, ?int $userId, ?int $postId = null, ?string $name = null): int
 {
     $stream = fopen($file['path'], 'rb');
     if (!$stream) throw new RuntimeException('Unable to open upload.');
     try {
         sql('INSERT INTO vg_file (user_id, post_id, purpose, name, mime, size, width, height)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [$userId, $postId, $purpose, $file['name'], $file['mime'], $file['size'], $file['width'], $file['height']]);
+            [$userId, $postId, $purpose, $name ? $name . '.' . ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif', 'image/avif' => 'avif'][$file['mime']] : $file['name'], $file['mime'], $file['size'], $file['width'], $file['height']]);
         $id = (int) db()->lastInsertId();
         $insert = db()->prepare('INSERT INTO vg_file_chunk VALUES (?, ?, ?)');
         $length = 0;
@@ -81,9 +81,14 @@ function sendFile(int $id, ?array $actor): never
     db()->beginTransaction();
     try {
         $file = sql('SELECT * FROM vg_file WHERE id = ?', [$id])->fetch();
-        if (!$file || ($file['purpose'] !== 'public'
-            && (!$actor || ((int) $file['user_id'] !== (int) $actor['id']
-            && !($file['purpose'] === 'photo' && in_array($actor['role'], MANAGERS, true)))))) {
+        if (!$file) fail(404, 'File not found.');
+        $owner = $actor && (int) $file['user_id'] === (int) $actor['id'];
+        $manager = $actor && in_array($actor['role'], MANAGERS, true);
+        $rationPhoto = str_starts_with($file['purpose'], 'ration_');
+        $pendingReview = $rationPhoto && $manager && sql('SELECT 1 FROM vg_users u JOIN vg_families f ON f.id = u.family_id
+            WHERE u.id = ? AND f.approved = 0', [$file['user_id']])->fetchColumn();
+        if ($file['purpose'] !== 'public' && !($owner && (!$rationPhoto || approved($actor)))
+            && !($file['purpose'] === 'photo' && $manager) && !$pendingReview) {
             fail(404, 'File not found.');
         }
 
@@ -99,7 +104,7 @@ function sendFile(int $id, ?array $actor): never
         header('Content-Length: ' . $length);
         if ($file['purpose'] === 'public') {
             header('Accept-Ranges: bytes');
-        } elseif ($file['purpose'] === 'vault') {
+        } elseif ($file['purpose'] === 'vault' || $rationPhoto) {
             header("Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($file['name']));
         }
 
@@ -136,7 +141,7 @@ function sendFile(int $id, ?array $actor): never
 function vaultList(int $user): array
 {
     $files = sql("SELECT id, name, size, DATE(created_at) AS date FROM vg_file
-        WHERE user_id = ? AND purpose = 'vault' ORDER BY id DESC", [$user])->fetchAll();
+        WHERE user_id = ? AND purpose IN ('vault','ration_front','ration_back') ORDER BY id DESC", [$user])->fetchAll();
     return array_map(static fn(array $file): array => $file + ['url' => fileUrl((int) $file['id'])], $files);
 }
 
@@ -145,7 +150,7 @@ function addToVault(int $user): void
     $file = upload('file', array_merge(IMAGE_TYPES, VIDEO_TYPES, ['application/pdf']), VAULT_LIMIT);
     transaction(function () use ($user, $file): void {
         sql('SELECT id FROM vg_users WHERE id = ? FOR UPDATE', [$user])->fetchColumn();
-        $used = (int) sql("SELECT COALESCE(SUM(size), 0) FROM vg_file WHERE user_id = ? AND purpose = 'vault'", [$user])->fetchColumn();
+        $used = (int) sql("SELECT COALESCE(SUM(size), 0) FROM vg_file WHERE user_id = ? AND purpose IN ('vault','ration_front','ration_back')", [$user])->fetchColumn();
         if ($used + $file['size'] > VAULT_LIMIT) fail(409, 'Your 20 MB vault is full. Delete a file to make room.');
         storeFile($file, 'vault', $user);
     });
