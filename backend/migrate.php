@@ -5,7 +5,45 @@ if (PHP_SAPI !== 'cli') exit(1);
 
 require __DIR__ . '/common.php';
 
-if (($argv[1] ?? '') === '--check') {
+$mode = $argv[1] ?? '';
+$optionalFamilyColumns = [
+    'ration_digest' => 'BINARY(32)',
+    'ration_suffix' => 'VARCHAR(4)',
+    'address' => 'VARCHAR(400)',
+    'latitude' => 'DECIMAL(9,6)',
+    'longitude' => 'DECIMAL(9,6)',
+];
+
+function prepareOptionalRegistration(array $columns, bool $apply): void
+{
+    $nullable = sql("SELECT COLUMN_NAME, IS_NULLABLE FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vg_families'")->fetchAll(PDO::FETCH_KEY_PAIR);
+    $changes = [];
+    foreach ($columns as $name => $type) {
+        if (!isset($nullable[$name])) throw new RuntimeException("Missing household column: $name");
+        if ($nullable[$name] !== 'YES') $changes[] = "MODIFY COLUMN $name $type NULL";
+    }
+    $sexLength = (int) sql("SELECT CHARACTER_MAXIMUM_LENGTH FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vg_users' AND COLUMN_NAME = 'sex'")->fetchColumn();
+    if (!$sexLength) throw new RuntimeException('Missing member sex column.');
+    if (!$apply && ($changes || $sexLength < 17)) throw new RuntimeException('Optional registration schema missing.');
+    if ($changes) db()->exec('ALTER TABLE vg_families ' . implode(', ', $changes));
+    if ($sexLength < 17) db()->exec('ALTER TABLE vg_users MODIFY COLUMN sex VARCHAR(17) NULL');
+}
+
+if ($mode === '--prepare-registration') {
+    try {
+        prepareOptionalRegistration($optionalFamilyColumns, true);
+        fwrite(STDOUT, "Optional registration schema ready.\n");
+        exit(0);
+    } catch (Throwable $error) {
+        fwrite(STDERR, "Could not prepare optional registration schema. Check ALTER privileges ("
+            . get_class($error) . ").\n");
+        exit(1);
+    }
+}
+
+if ($mode === '--check') {
     try {
         sql('SELECT f.constituency, f.referred_by_user, u.is_active, u.email_verified_at FROM vg_families f
             LEFT JOIN vg_users u ON u.family_id = f.id LIMIT 0');
@@ -14,6 +52,7 @@ if (($argv[1] ?? '') === '--check') {
             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vg_file' AND COLUMN_NAME = 'purpose'")->fetchColumn(), "'ration_back'")) {
             throw new RuntimeException('Ration photo storage not migrated.');
         }
+        prepareOptionalRegistration($optionalFamilyColumns, false);
         exit(0);
     } catch (Throwable) {
         fwrite(STDERR, "Household onboarding schema missing. Back up the database, then run php backend/migrate.php on the host.
@@ -47,7 +86,7 @@ try {
     ) ENGINE=InnoDB");
     if (is_file(__DIR__ . '/data/tamil-nadu-assembly.json.gz')) {
         require __DIR__ . '/constituencies.php';
-        $pending = sql('SELECT id, latitude, longitude FROM vg_families WHERE constituency IS NULL')->fetchAll();
+        $pending = sql('SELECT id, latitude, longitude FROM vg_families WHERE constituency IS NULL AND latitude IS NOT NULL AND longitude IS NOT NULL')->fetchAll();
         foreach ($pending as $family) {
             $number = constituencyAt((float) $family['latitude'], (float) $family['longitude']);
             if ($number !== null) {
@@ -55,6 +94,7 @@ try {
             }
         }
     }
+    prepareOptionalRegistration($optionalFamilyColumns, true);
     fwrite(STDOUT, "Household onboarding schema ready.\n");
 } catch (Throwable $error) {
     fwrite(STDERR, "Migration failed (" . get_class($error) . "). Confirm the original schema and ALTER/CREATE privileges.\n");

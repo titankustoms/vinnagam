@@ -116,6 +116,9 @@ try {
             case 'register':
                 registerFamily($input);
                 reply(['ok' => true], 201);
+            case 'household-profile':
+                completeHouseholdProfile($actor, $input);
+                reply(['ok' => true]);
             case 'setup':
                 setUpPassword($input);
                 reply(['ok' => true]);
