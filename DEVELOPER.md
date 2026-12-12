@@ -89,7 +89,8 @@ Call `/api/index.php?action=ACTION`. For resource-specific operations add `&id=I
 | GET | `vault`, `queries` | Current account's vault metadata or permitted messages |
 | GET / HEAD | `file` | Authorised photo, public media or owner-only vault download |
 | POST | `login`, `logout`, `setup` | JSON password sign-in, logout or invitation setup |
-| POST | `register` | Multipart registration fields and required `photo` |
+| POST | `register` | Name, phone, password, terms acceptance and version. Multipart accepts optional household details and photos. |
+| POST | `household-profile` | Optional multipart details and photos for a signed-in household lead, including while approval is pending. |
 | POST | `member`, `resend` | JSON family member details or resend using the selected member ID |
 | POST | `approve`, `role` | Manager changes using the selected user ID. Role payload is `{ "role": "Volunteer" }`. |
 | POST | `vault-upload`, `vault-delete` | Multipart `file`, or owner-only deletion by file ID |
@@ -115,7 +116,8 @@ This applies the schema only. For existing households, run `php backend/migrate.
 
 Run `composer install --working-dir=backend --no-dev --prefer-dist` locally when deploying manually. Keep `backend/vendor/` and `backend/config.php` private. CI installs and deploys the locked PHPMailer dependency. Copy the `smtp` block from `backend/config.example.php` into the existing private config and use your real SMTP settings, with a matching authorised `mail_from` sender. Retain your current database settings and encryption key. Set SMTP to use STARTTLS or implicit TLS as required by your mail provider.
 
-- New household registrations require front and back ration-card photos (up to 5 MiB each). Managers can review them while pending. Approval makes them available in the lead's personal vault. They count toward its existing quota. Existing households can continue using their current documents.
+- Household registration requires a name, mobile number, password and acceptance of the current terms. Leads can provide the other details during registration or fill them after signing in, including while pending approval. Previously saved details are kept. Ration-card photos are optional (up to 5 MiB per side), available to managers for pending review, and appear in the lead’s private vault after approval.
+- CI prepares the optional registration columns before switching the application files. Manual deployments can run `php backend/migrate.php --prepare-registration` against the current schema before uploading the new application. This keeps existing values and the unique ration card and phone constraints.
 - Mobile IDs use the original ten digits after the Assembly prefix, for example `103-9840001234`. A phone-less secondary login can still sign in by email. New links prefill the referring member's ID or mobile, and existing referral links continue working. The member chooses to share the link and its embedded number. The Admin sees submitted and approved referral totals by person.
 - The device-location button and manual pin both use the same coordinate lookup against [Tamil Nadu constituency boundary data](backend/data/README.md). A Google Maps link lets the member cross-check the pin. Confirm the prefix or choose it manually near uncertain boundaries. No Google API key is needed.
 - Admin and Village Level Office Bearers can view/export members and households and activate or deactivate eligible accounts. Deactivation invalidates sessions and outstanding recovery links without deleting files. Only Admin can appoint, demote, deactivate or generate a reset link for an Office Bearer. The administrator's account remains protected for administrative operations. News, obituaries and gallery items retain their existing Edit → Remove from site controls.

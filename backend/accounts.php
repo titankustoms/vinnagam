@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const ACCOUNT_FIELDS = "SELECT u.*, f.approved, f.ration_suffix, f.address, f.latitude, f.longitude, f.referral_code, f.constituency,
+const ACCOUNT_FIELDS = "SELECT u.*, f.approved, f.ration_suffix, f.address, f.latitude, f.longitude, f.referral_code, f.constituency, f.referred_by, f.referred_by_user,
     (SELECT id FROM vg_file WHERE user_id = u.id AND purpose = 'photo' LIMIT 1) AS photo_id
     FROM vg_users u LEFT JOIN vg_families f ON f.id = u.family_id";
 
@@ -45,6 +45,14 @@ function accountView(array $user, bool $self = false): array
         'lat' => $user['latitude'], 'lng' => $user['longitude'],
         'photo' => $user['photo_id'] ? fileUrl((int) $user['photo_id']) : null,
     ];
+    if ($self && $user['family_id'] && $user['relation'] === 'Head') {
+        $view['profileDetails'] = [
+            'age' => $user['age'], 'sex' => $user['sex'],
+            'hasReferrer' => $user['referred_by'] !== null || $user['referred_by_user'] !== null,
+            'rationPhotos' => sql("SELECT purpose FROM vg_file WHERE user_id = ? AND purpose IN ('ration_front','ration_back')",
+                [$user['id']])->fetchAll(PDO::FETCH_COLUMN),
+        ];
+    }
     if ($self && approved($user)) {
         $view['referralCode'] = $view['memberId'] ?? $user['phone'] ?? ($user['relation'] === 'Head' ? $user['referral_code'] : null);
     }
@@ -57,51 +65,129 @@ function accountView(array $user, bool $self = false): array
     return $view;
 }
 
+function householdDetails(array $input): array
+{
+    $age = ($input['age'] ?? '') !== '' ? intField($input, 'age', 18, 125) : null;
+    $sex = strField($input, 'sex', 17, false) !== ''
+        ? choice($input, 'sex', ['Male', 'Female', 'Other', 'Prefer not to say']) : null;
+    $rationInput = strField($input, 'rationCard', 48, false);
+    $ration = $rationInput !== '' ? strtoupper(preg_replace('~[\s/-]+~', '', $rationInput)) : null;
+    if ($ration !== null && !preg_match('/^[A-Z0-9]{6,32}$/D', $ration)) {
+        fail(422, 'Enter a valid family ration-card number.');
+    }
+    $lat = $input['lat'] ?? '';
+    $lng = $input['lng'] ?? '';
+    $latitude = $longitude = null;
+    if ($lat !== '' || $lng !== '') {
+        $latitude = filter_var($lat, FILTER_VALIDATE_FLOAT);
+        $longitude = filter_var($lng, FILTER_VALIDATE_FLOAT);
+        if ($latitude === false || $longitude === false || abs($latitude) > 90 || abs($longitude) > 180) {
+            fail(422, 'Mark your home on the map or enter valid coordinates.');
+        }
+    }
+    $address = strField($input, 'address', 400, false);
+    return [
+        'age' => $age, 'sex' => $sex, 'email' => emailField($input),
+        'ration_digest' => $ration === null ? null : digest('ration', $ration),
+        'ration_suffix' => $ration === null ? null : substr($ration, -4),
+        'address' => $address === '' ? null : $address,
+        'latitude' => $latitude, 'longitude' => $longitude,
+        'constituency' => ($input['constituency'] ?? '') !== ''
+            ? intField($input, 'constituency', 1, 234) : null,
+        'referral' => strField($input, 'referredBy', 32, false),
+    ];
+}
+
+function householdUploads(): array
+{
+    $files = [];
+    foreach (['photo' => 'photo', 'rationFront' => 'ration_front', 'rationBack' => 'ration_back'] as $field => $purpose) {
+        $file = upload($field, IMAGE_TYPES, 5 * 1024 * 1024, optional: true);
+        if ($file !== null) $files[$purpose] = $file;
+    }
+    return $files;
+}
+
+function storeHouseholdUploads(int $userId, array $files): void
+{
+    if (!$files) return;
+    $existing = sql("SELECT purpose FROM vg_file WHERE user_id = ? AND purpose IN ('photo','ration_front','ration_back')", [$userId])
+        ->fetchAll(PDO::FETCH_COLUMN);
+    $files = array_diff_key($files, array_flip($existing));
+    $used = (int) sql("SELECT COALESCE(SUM(size), 0) FROM vg_file WHERE user_id = ? AND purpose IN ('vault','ration_front','ration_back')",
+        [$userId])->fetchColumn();
+    $used += ($files['ration_front']['size'] ?? 0) + ($files['ration_back']['size'] ?? 0);
+    if ($used > VAULT_LIMIT) fail(409, 'Your 20 MB vault is full. Delete a file to make room.');
+    $names = ['ration_front' => 'Ration card - front', 'ration_back' => 'Ration card - back'];
+    foreach ($files as $purpose => $file) storeFile($file, $purpose, $userId, name: $names[$purpose] ?? null);
+}
+
 function registerFamily(array $input): void
 {
     throttle('register', $_SERVER['REMOTE_ADDR'], 25, 3600);
-    if (($input['acceptedTerms'] ?? '') !== 'true' || ($input['termsVersion'] ?? '') !== TERMS_VERSION) {
+    if (!in_array($input['acceptedTerms'] ?? null, ['true', true], true) || ($input['termsVersion'] ?? '') !== TERMS_VERSION) {
         fail(422, 'Accept the current terms and privacy notice to continue.');
     }
     $name = strField($input, 'name', 150);
-    $age = intField($input, 'age', 18, 125);
-    $sex = choice($input, 'sex', ['Male', 'Female', 'Other', 'Prefer not to say']);
     $phone = normalizePhone(strField($input, 'phone', 30));
-    if ($phone === null) fail(422, 'Enter a valid Indian WhatsApp mobile number.');
+    if ($phone === null) fail(422, 'Enter a valid Indian mobile number.');
     if ($phone === '9655929498') fail(409, 'This phone is reserved for the trust administrator.');
-    $email = emailField($input);
     $password = passwordHash($input);
-    $ration = strtoupper(preg_replace('~[\s/-]+~', '', strField($input, 'rationCard', 48)));
-    if (!preg_match('/^[A-Z0-9]{6,32}$/D', $ration)) fail(422, 'Enter a valid family ration-card number.');
-    $address = strField($input, 'address', 400);
-    $latitude = filter_var($input['lat'] ?? '', FILTER_VALIDATE_FLOAT);
-    $longitude = filter_var($input['lng'] ?? '', FILTER_VALIDATE_FLOAT);
-    if ($latitude === false || $longitude === false || abs($latitude) > 90 || abs($longitude) > 180) {
-        fail(422, 'Mark your home on the map or enter valid coordinates.');
-    }
-    $constituency = intField($input, 'constituency', 1, 234);
-    $ref = strField($input, 'referredBy', 32, false);
-    $front = upload('rationFront', IMAGE_TYPES, 5 * 1024 * 1024);
-    $back = upload('rationBack', IMAGE_TYPES, 5 * 1024 * 1024);
-    $photo = upload('photo', IMAGE_TYPES, 5 * 1024 * 1024);
+    $details = householdDetails($input);
+    $files = householdUploads();
     try {
-        transaction(function () use ($ration, $address, $latitude, $longitude, $ref, $constituency, $name, $age, $sex, $phone, $email, $password, $photo, $front, $back): void {
-            $referrer = resolveReferral($ref);
+        transaction(function () use ($details, $name, $phone, $password, $files): void {
+            $referrer = resolveReferral($details['referral']);
             sql('INSERT INTO vg_families (ration_digest, ration_suffix, address, latitude, longitude, referral_code, referred_by, referred_by_user, constituency)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                [digest('ration', $ration), substr($ration, -4), $address, $latitude, $longitude,
-                    bin2hex(random_bytes(16)), $referrer['family_id'] ?? null, $referrer['id'] ?? null, $constituency]);
+                [$details['ration_digest'], $details['ration_suffix'], $details['address'], $details['latitude'], $details['longitude'],
+                    bin2hex(random_bytes(16)), $referrer['family_id'] ?? null, $referrer['id'] ?? null, $details['constituency']]);
             $family = (int) db()->lastInsertId();
             sql('INSERT INTO vg_users (family_id, name, age, sex, phone, email, password_hash, terms_version, terms_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())',
-                [$family, $name, $age, $sex, $phone, $email, $password, TERMS_VERSION]);
-            $userId = (int) db()->lastInsertId();
-            storeFile($photo, 'photo', $userId);
-            storeFile($front, 'ration_front', $userId, name: 'Ration card - front');
-            storeFile($back, 'ration_back', $userId, name: 'Ration card - back');
+                [$family, $name, $details['age'], $details['sex'], $phone, $details['email'], $password, TERMS_VERSION]);
+            storeHouseholdUploads((int) db()->lastInsertId(), $files);
         });
     } catch (PDOException $e) {
         uniqueConflict($e, 'This ration card, phone, or email is already registered. Sign in to add people to an existing household.');
+    }
+}
+
+function completeHouseholdProfile(?array $actor, array $input): void
+{
+    if (!$actor) fail(401, 'Sign in to continue.');
+    if (!$actor['family_id'] || $actor['relation'] !== 'Head') fail(403, 'Only the household lead can complete this profile.');
+    $userId = (int) $actor['id'];
+    throttle('household-profile', (string) $userId, 25, 3600);
+    $details = householdDetails($input);
+    $files = householdUploads();
+
+    try {
+        transaction(function () use ($userId, $actor, $details, $files): void {
+            $lead = sql("SELECT family_id FROM vg_users WHERE id = ? AND is_active = 1 AND relation = 'Head' AND password_version = ? FOR UPDATE",
+                [$userId, $actor['password_version']])->fetch();
+            if (!$lead || !$lead['family_id']) fail(403, 'This profile cannot be updated.');
+            $familyId = (int) $lead['family_id'];
+            $family = sql('SELECT referred_by, referred_by_user FROM vg_families WHERE id = ? FOR UPDATE', [$familyId])->fetch();
+            $referrer = null;
+            if ($family['referred_by'] === null && $family['referred_by_user'] === null) {
+                $referrer = resolveReferral($details['referral']);
+                if ((int) ($referrer['id'] ?? 0) === $userId || (int) ($referrer['family_id'] ?? 0) === $familyId) {
+                    fail(422, 'Enter a referrer from another household.');
+                }
+            }
+            sql('UPDATE vg_users SET age = COALESCE(age, ?), sex = COALESCE(sex, ?), email = COALESCE(email, ?) WHERE id = ?',
+                [$details['age'], $details['sex'], $details['email'], $userId]);
+            sql('UPDATE vg_families SET ration_digest = COALESCE(ration_digest, ?), ration_suffix = COALESCE(ration_suffix, ?),
+                address = COALESCE(address, ?), latitude = COALESCE(latitude, ?), longitude = COALESCE(longitude, ?),
+                constituency = COALESCE(constituency, ?), referred_by = COALESCE(referred_by, ?),
+                referred_by_user = COALESCE(referred_by_user, ?) WHERE id = ?',
+                [$details['ration_digest'], $details['ration_suffix'], $details['address'], $details['latitude'], $details['longitude'],
+                    $details['constituency'], $referrer['family_id'] ?? null, $referrer['id'] ?? null, $familyId]);
+            storeHouseholdUploads($userId, $files);
+        });
+    } catch (PDOException $e) {
+        uniqueConflict($e, 'That email or ration card is already registered.');
     }
 }
 

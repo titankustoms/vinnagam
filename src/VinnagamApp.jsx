@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import HouseholdMap from './HouseholdMap';
+import { HouseholdDetails } from './HouseholdDetails';
 import { ContentEditor, PasswordField, Terms } from './PortalForms';
 import { request, PHOTO_TYPES, VIDEO_TYPES, villageDate } from './portal';
 import {
@@ -61,7 +61,9 @@ const TRANSLATIONS = {
     vaultSub: 'Store birth, death, community, land, and educational certificates safely for instant family access.',
     adminAddrTitle: 'Administration Office',
     termsLabel: 'I agree to the Vinnagam Trust Terms & Conditions, Privacy Policy, and Consent for Family Data & Document Storage.',
-    rationUniqueNote: 'Ration Card Number must be unique per household. Family members share the same Ration Card.'
+    optionalDetails: 'Add optional details',
+    finishProfile: 'Complete household profile',
+    finishLater: 'You can add these details after signing in.'
   },
   ta: {
     brandTitle: 'விண்ணகம்',
@@ -113,7 +115,9 @@ const TRANSLATIONS = {
     vaultSub: 'பிறப்பு, இறப்பு, சாதி, பட்டா மற்றும் கல்விச் சான்றிதழ்களை பாதுகாப்பாக சேமித்து பயன்படுத்தலாம்.',
     adminAddrTitle: 'நிர்வாக அலுவலக முகவரி',
     termsLabel: 'விண்ணகம் அறக்கட்டளையின் விதிமுறைகள், தரவு பாதுகாப்பு கொள்கை மற்றும் ஆவண சேமிப்பு நிபந்தனைகளை ஏற்கிறேன்.',
-    rationUniqueNote: 'ஒவ்வொரு குடும்பத்திற்கும் தனித்துவமான குடும்ப அட்டை (Ration Card) எண் அவசியம்.'
+    optionalDetails: 'விருப்ப விவரங்களைச் சேர்க்கவும்',
+    finishProfile: 'குடும்பச் சுயவிவரத்தை நிறைவு செய்யவும்',
+    finishLater: 'உள்நுழைந்த பிறகும் இந்த விவரங்களைச் சேர்க்கலாம்.'
   }
 };
 
@@ -234,7 +238,6 @@ export default function VinnagamApp() {
   const [memberSearch, setMemberSearch] = useState('');
   const [directoryScope, setDirectoryScope] = useState('members');
   const [officerLink, setOfficerLink] = useState('');
-  const [constituencies, setConstituencies] = useState([]);
   const [content, setContent] = useState({ news: [], obituaries: [], gallery: [], count: 0 });
   const [portalError, setPortalError] = useState('');
   const [newsIndex, setNewsIndex] = useState(0);
@@ -250,8 +253,10 @@ export default function VinnagamApp() {
   const [copiedRef, setCopiedRef] = useState(false);
   const [authError, setAuthError] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
-  const [regForm, setRegForm] = useState({ lat: '', lng: '', referredBy: REFERRAL, constituency: '', manualConstituency: false });
-  const [lookupMessage, setLookupMessage] = useState('');
+  const [registrationDetails, setRegistrationDetails] = useState(false);
+  const [registrationDetailsMounted, setRegistrationDetailsMounted] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileError, setProfileError] = useState('');
   const [fmForm, setFmForm] = useState(NEW_MEMBER);
   const [queryForm, setQueryForm] = useState({ recipientTeam: 'Village Level Office Bearer', subject: '', message: '' });
 
@@ -291,35 +296,6 @@ export default function VinnagamApp() {
       }
     });
   }, []);
-
-  useEffect(() => {
-    if (!showAuthModal || authMode !== 'register' || constituencies.length) return;
-    let cancelled = false;
-    request('constituencies').then((result) => {
-      if (!cancelled) setConstituencies(result.constituencies);
-    }).catch(() => {
-      if (!cancelled) setLookupMessage('The constituency list could not load. Reopen registration to retry.');
-    });
-    return () => { cancelled = true; };
-  }, [showAuthModal, authMode, constituencies.length]);
-
-  const { lat, lng, manualConstituency } = regForm;
-  useEffect(() => {
-    if (!showAuthModal || authMode !== 'register' || !session.csrf || !lat || !lng || manualConstituency) return;
-    let cancelled = false;
-    setLookupMessage('Finding the Assembly constituency…');
-    const timer = setTimeout(async () => {
-      try {
-        const result = await request('locate-constituency', { body: { lat, lng }, csrf: session.csrf });
-        if (cancelled) return;
-        setRegForm((form) => ({ ...form, constituency: String(result.constituency ?? '') }));
-        setLookupMessage(result.constituency ? 'Constituency selected from the map pin. Confirm it before submitting.' : 'The pin did not match a single constituency. Choose the number below.');
-      } catch {
-        if (!cancelled) setLookupMessage('Could not look up the constituency. Choose the number below.');
-      }
-    }, 250);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [lat, lng, manualConstituency, session.csrf, showAuthModal, authMode]);
 
   useEffect(() => {
     if (newsList.length < 2) return;
@@ -395,19 +371,37 @@ export default function VinnagamApp() {
   const handleRegisterSubmit = (e) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    if (!regForm.lat || !regForm.lng) {
-      setAuthError('Use your current location or tap your home on the map.');
-      return;
-    }
+    if (REFERRAL && !data.has('referredBy')) data.set('referredBy', REFERRAL);
     data.set('acceptedTerms', acceptedTerms);
     data.set('termsVersion', session.termsVersion || '');
     setAuthError('');
     run(async () => {
       await save('register', data);
-      setRegForm({ lat: '', lng: '', referredBy: '', constituency: '', manualConstituency: false });
+      setRegistrationDetails(false);
+      setRegistrationDetailsMounted(false);
+      setAcceptedTerms(false);
       setAuthMode('login');
       showToast('Registration submitted. Sign in to check your approval status.');
-    }, setAuthError);
+    }, (message) => {
+      if (REFERRAL && !registrationDetailsMounted) {
+        setRegistrationDetailsMounted(true);
+        setRegistrationDetails(true);
+      }
+      setAuthError(message);
+    });
+  };
+
+  const handleProfileSubmit = (e) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    setProfileError('');
+    run(async () => {
+      await save('household-profile', data);
+      await refreshSession();
+      if (currentUser.approved) setCurrentVaultDocs((await request('vault')).files);
+      setProfileOpen(false);
+      showToast(lang === 'ta' ? 'விவரங்கள் சேமிக்கப்பட்டன.' : 'Profile details saved.');
+    }, setProfileError);
   };
 
   const handleLoginSubmit = (e) => {
@@ -418,6 +412,8 @@ export default function VinnagamApp() {
       await save('login', fields);
       await refreshSession();
       setShowAuthModal(false);
+      setProfileOpen(false);
+      setProfileError('');
       setActiveTab('vault');
     }, setAuthError);
   };
@@ -1248,10 +1244,27 @@ export default function VinnagamApp() {
                 </div>
               </div>
             ) : (
-              !currentUser.approved ? (
+              <>
+              {currentUser.profileDetails && (
+                !currentUser.profileDetails.age || !currentUser.profileDetails.sex || !currentUser.email
+                || !currentUser.constituency || !currentUser.address || currentUser.lat == null
+                || !currentUser.rationCard || !currentUser.photo || !currentUser.profileDetails.hasReferrer
+                || currentUser.profileDetails.rationPhotos.length < 2
+              ) && <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-5">
+                <button type="button" aria-expanded={profileOpen} className="font-bold text-[#0F4C3A] underline"
+                  onClick={() => { setProfileOpen(!profileOpen); setProfileError(''); }}>{t.finishProfile}</button>
+                {profileOpen && <form onSubmit={handleProfileSubmit} className="space-y-3 text-sm">
+                  <HouseholdDetails lang={lang} csrf={session.csrf} profile={currentUser} fieldClass={formField} />
+                  {profileError && <p role="alert" className="text-rose-700">{profileError}</p>}
+                  <button type="submit" disabled={busy || !session.csrf} className={formButton}>
+                    {lang === 'ta' ? 'விவரங்களைச் சேமிக்கவும்' : 'Save details'}
+                  </button>
+                </form>}
+              </section>}
+              {!currentUser.approved ? (
                 <div className="bg-white p-8 rounded-2xl border border-amber-200 space-y-3">
                   <h2 className="font-extrabold text-[#0F4C3A]">Registration pending approval</h2>
-                  <p className="text-sm text-slate-600">An administrator or Village Level Office Bearer will review your application. The family profile and vault open after approval.</p>
+                  <p className="text-sm text-slate-600">An administrator or Village Level Office Bearer will review your application. Your family tools and vault open after approval.</p>
                   <button type="button" onClick={() => run(refreshSession)} disabled={busy} className="text-sm font-bold text-[#0F4C3A] underline">Check approval status</button>
                 </div>
               ) : <div className="grid lg:grid-cols-12 gap-8">
@@ -1278,8 +1291,8 @@ export default function VinnagamApp() {
                         onClick={() => run(async () => { await save('verify-email-send'); showToast('Verification email sent.'); })}
                         className="font-bold text-[#0F4C3A] underline">Verify email for password recovery</button>}
                       {currentUser.hasFamily && <>
-                        <div><strong>GPS pin:</strong> {currentUser.lat}, {currentUser.lng}</div>
-                        <div><strong>Address:</strong> {currentUser.address}</div>
+                        {currentUser.lat != null && currentUser.lng != null && <div><strong>GPS pin:</strong> {currentUser.lat}, {currentUser.lng}</div>}
+                        {currentUser.address && <div><strong>Address:</strong> {currentUser.address}</div>}
                       </>}
                     </div>
                     {currentUser.referralCode && <button
@@ -1457,7 +1470,8 @@ export default function VinnagamApp() {
                     )}
                   </div>
                 </div>
-              </div>
+              </div>}
+              </>
             )}
           </section>
         )}
@@ -1619,51 +1633,22 @@ export default function VinnagamApp() {
 
             {authMode === 'register' && (
               <form key="register" onSubmit={handleRegisterSubmit} className="space-y-3.5 text-sm">
-                <p className="text-xs bg-amber-50 border border-amber-200 text-amber-900 p-2.5 rounded-xl font-medium">{t.rationUniqueNote}</p>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <label>Full name<input name="name" required maxLength={150} autoComplete="name" className={formField} /></label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label>Age<input name="age" type="number" required min={18} max={125} className={formField} /></label>
-                    <label>Sex<select name="sex" required className={formField}>
-                      <option>Male</option><option>Female</option><option>Other</option><option>Prefer not to say</option>
-                    </select></label>
-                  </div>
-                  <div className="col-span-full grid grid-cols-[5rem_minmax(0,1fr)] gap-2">
-                    <label>AC prefix
-                      <select name="constituency" required value={regForm.constituency}
-                        onChange={(e) => { setLookupMessage(''); setRegForm({ ...regForm, constituency: e.target.value, manualConstituency: true }); }}
-                        className={formField}>
-                        <option value="">—</option>
-                        {constituencies.map(({ number, name }) => <option key={number} value={number}>{number} · {name}</option>)}
-                      </select>
-                    </label>
-                    <label>WhatsApp mobile<input name="phone" type="tel" inputMode="numeric" required maxLength={25} autoComplete="tel" className={formField} /></label>
-                    <p className="col-span-2 text-xs text-slate-600">
-                      {constituencies.find(({ number }) => String(number) === regForm.constituency)?.name || 'Choose your Assembly constituency or set your home pin below to fill the prefix.'}
-                    </p>
-                  </div>
-                  <label>Email (optional)<input name="email" type="email" maxLength={150} autoComplete="email" className={formField} /></label>
-                  <label>Family ration card<input name="rationCard" required maxLength={48} className={formField} /></label>
-                  <label>Referrer’s mobile or member ID (optional)<input name="referredBy" maxLength={32} value={regForm.referredBy}
-                    onChange={(e) => setRegForm({ ...regForm, referredBy: e.target.value })} className={formField} /></label>
-                </div>
+                <label className="block">{lang === 'ta' ? 'முழுப் பெயர்' : 'Full name'}
+                  <input name="name" required maxLength={150} autoComplete="name" className={formField} />
+                </label>
+                <label className="block">{lang === 'ta' ? 'கைபேசி எண்' : 'Mobile number'}
+                  <input name="phone" type="tel" inputMode="tel" required maxLength={25} autoComplete="tel" className={formField} />
+                </label>
                 <PasswordField />
-                <label className="block">Profile photo (up to 5 MB)<input name="photo" type="file" accept={PHOTO_TYPES} required className={formField} /></label>
-                <div className="grid grid-cols-2 gap-2">
-                  <label>Ration card front<input name="rationFront" type="file" accept={PHOTO_TYPES} required className={formField} /></label>
-                  <label>Ration card back<input name="rationBack" type="file" accept={PHOTO_TYPES} required className={formField} /></label>
-                  <p className="col-span-2 text-xs text-slate-600">Up to 5 MB per side. Both photos appear in your private documents after approval.</p>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                  <p className="flex items-center gap-1 text-xs font-bold text-[#0F4C3A]"><MapPin className="w-4 h-4" /> Household location</p>
-                  <HouseholdMap lat={regForm.lat} lng={regForm.lng} lang={lang}
-                    onSelect={(lat, lng) => setRegForm((form) => ({ ...form, lat, lng, constituency: '', manualConstituency: false }))} />
-                  <input type="hidden" name="lat" value={regForm.lat} />
-                  <input type="hidden" name="lng" value={regForm.lng} />
-                  {lookupMessage && <p className="text-xs text-slate-600" role="status">{lookupMessage}</p>}
-                  <label className="block">House address<input name="address" required maxLength={400} autoComplete="street-address" className={formField} /></label>
-                </div>
                 <Terms lang={lang} value={acceptedTerms} onChange={setAcceptedTerms} version={session.termsVersion} />
+                <details open={registrationDetails} onToggle={(event) => {
+                  setRegistrationDetails(event.currentTarget.open);
+                  if (event.currentTarget.open) setRegistrationDetailsMounted(true);
+                }} className="rounded-xl border border-slate-200 p-3">
+                  <summary className="cursor-pointer font-bold text-[#0F4C3A]">{t.optionalDetails}</summary>
+                  {registrationDetailsMounted && <HouseholdDetails lang={lang} csrf={session.csrf} referral={REFERRAL} fieldClass={formField} />}
+                </details>
+                <p className="text-xs text-slate-600">{t.finishLater}</p>
                 {authError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-rose-700">{authError}</p>}
                 <button type="submit" disabled={busy || !session.csrf} className={formButton}>{busy ? 'Submitting…' : 'Submit family registration'}</button>
               </form>

@@ -101,7 +101,7 @@ jobs:
           sync=(rsync -rtz --delay-updates -e "$remote_shell")
           "${sync[@]}" backend/migrate.php "$target:$SITE_ROOT/backend/migrate.php"
           "${sync[@]}" backend/data/ "$target:$SITE_ROOT/backend/data/"
-          ssh "${ssh_options[@]}" "$target" "php '$SITE_ROOT/backend/migrate.php' --check"
+          ssh "${ssh_options[@]}" "$target" "php '$SITE_ROOT/backend/migrate.php' --prepare-registration && php '$SITE_ROOT/backend/migrate.php' --check"
           "${sync[@]}" --exclude='/config.php' --exclude='/config.example.php' --exclude='/sql/' backend/ "$target:$SITE_ROOT/backend/"
           "${sync[@]}" --exclude='/index.html' dist/ "$target:$SITE_ROOT/public_html/"
           "${sync[@]}" dist/index.html "$target:$SITE_ROOT/public_html/index.html"
